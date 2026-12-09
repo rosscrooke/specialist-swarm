@@ -30,7 +30,7 @@ struct RootView: View {
 
     init(settings: AppSettings) {
         self.settings = settings
-        _model = State(initialValue: AppModel(service: settings.makeService()))
+        _model = State(initialValue: AppModel(service: settings.makeService(), policy: settings.policy))
     }
 
     var body: some View {
@@ -58,6 +58,21 @@ struct RootView: View {
                     ReplyPanel(model: model)
                         .inspectorColumnWidth(min: 300, ideal: 380, max: 560)
                 }
+        }
+        .onChange(of: settings.policy) { model.policy = settings.policy }
+        .task {
+            // Act on what is already pending as soon as the app opens.
+            await model.autopilot()
+            await model.reload()
+        }
+        .task(id: settings.policy.autoRun) {
+            // Periodic triage while the app is open.
+            guard let interval = settings.policy.autoRun.seconds else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(interval))
+                if Task.isCancelled { break }
+                await model.runTriage(dryRun: settings.dryRun)
+            }
         }
         .toolbar {
             ToolbarItemGroup {

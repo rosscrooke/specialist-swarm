@@ -11,10 +11,12 @@ struct SettingsView: View {
                         ForEach(Appearance.allCases) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    Toggle("Tri à blanc (ne modifie pas Gmail)", isOn: $settings.dryRun)
                 }
                 .formStyle(.grouped)
                 .padding()
+            }
+            Tab("Autonomie", systemImage: "wand.and.stars") {
+                AutonomySettings(policy: $settings.policy)
             }
             Tab("Serveur", systemImage: "server.rack") {
                 Form {

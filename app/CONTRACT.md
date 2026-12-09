@@ -27,3 +27,8 @@ Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Cate
 - Une `category` inconnue est lue comme `other`. `run_id` peut être une chaîne ou un entier.
 - Pas d'authentification ni de préfixe `/api`.
 - Approbation par lots : pas d'endpoint groupé, l'app envoie un `POST /approvals/{id}` par décision, en parallèle. Un `POST /approvals/batch` `{ids, approve}` serait plus rapide.
+
+## Autonomie (pilote automatique côté app)
+
+L'app approuve seule les décisions en attente qui respectent les règles de Réglages → Autonomie : seuil de confiance (90 % par défaut pour les suppressions), catégories protégées, priorité protégée. Pour une décision, la confiance retenue est la plus basse des deux : `triage_ad_confidence` ou `verifier_ad_confidence`.
+Limite : l'app doit être ouverte. Il faudrait que le serveur applique ces règles lui-même après chaque `pigeon run`, par exemple avec un `auto_delete_threshold` dans `Settings` et une route `GET/PUT /policy` pour que l'app les modifie.

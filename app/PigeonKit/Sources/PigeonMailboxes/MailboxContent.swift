@@ -98,6 +98,7 @@ struct DigestPane: View {
                         }
                     }
                     .textSelection(.enabled)
+                    AutopilotSummary(model: model)
                     if !digest.flagged.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Importants aujourd'hui")
@@ -160,6 +161,7 @@ struct ApprovalsPane: View {
                                     ApprovalRow(
                                         approval: approval,
                                         mail: model.mails.first { $0.id == approval.mailID },
+                                        autoReason: autoReason(approval),
                                         isSelected: selection.contains(approval.id),
                                         onToggle: { toggle(approval.id) }
                                     ) { approve in
@@ -238,6 +240,14 @@ struct ApprovalsPane: View {
         .background(.background)
     }
 
+    /// Why the autopilot left this one to the user (nil if it would act).
+    private func autoReason(_ approval: Approval) -> String? {
+        if case let .ask(reason) = model.policy.verdict(for: approval, mail: model.mails.first { $0.id == approval.mailID }) {
+            return reason
+        }
+        return nil
+    }
+
     private func toggle(_ id: Int) {
         if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
     }
@@ -293,6 +303,7 @@ struct InvertedCapsule: View {
 struct ApprovalRow: View {
     let approval: Approval
     let mail: Mail?
+    let autoReason: String?
     let isSelected: Bool
     let onToggle: () -> Void
     let onResolve: (Bool) -> Void
@@ -318,6 +329,15 @@ struct ApprovalRow: View {
                 }
                 ForEach(approval.reasons, id: \.self) { reason in
                     Text(reason).font(.caption).foregroundStyle(.secondary)
+                }
+                if let decision = mail?.decision, let confidence = AutonomyPolicy.confidence(of: decision) {
+                    Text("Confiance \(AutonomyPolicy.percent(confidence))")
+                        .font(.caption.weight(.medium))
+                }
+                if let autoReason {
+                    Label("Laissé à votre avis : \(autoReason)", systemImage: "hand.raised")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
                 }
             }
             Spacer(minLength: 8)
