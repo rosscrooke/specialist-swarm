@@ -308,3 +308,22 @@ def test_post_runs_concurrent_returns_409(store, monkeypatch):
     t.join(5)
     assert first["r"].status_code == 200
     assert c.post("/runs", json={"dry_run": True}).status_code == 200
+
+
+def test_run_lock_released_by_worker(store):
+    calls = []
+
+    def swarm():
+        calls.append(1)
+        if len(calls) == 1:
+            raise HTTPException(503, "run `pigeon provision` first")
+        return FakeSwarm()
+
+    deps = Deps(
+        store=store, settings=Settings(), actions=lambda: FakeActions(), swarm=swarm,
+        reply=lambda: FakeReply(), fetch_mails=list,
+    )  # fmt: skip
+    c = TestClient(create_app(deps))
+    assert c.post("/runs", json={"dry_run": True}).status_code == 503
+    # lock was released by the worker despite the exception: the next run is not a 409
+    assert c.post("/runs", json={"dry_run": True}).status_code == 200

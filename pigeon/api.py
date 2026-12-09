@@ -184,24 +184,26 @@ def create_app(deps: Deps) -> FastAPI:
         dry_run = body.dry_run
 
         def work() -> RunSummary:
-            swarm = deps.swarm()  # fail fast (503) before fetching anything
-            actions = None if dry_run else deps.actions()
-            mails = deps.fetch_mails()
-            return run_pipeline(
-                settings=deps.settings,
-                mails=mails,
-                swarm=swarm,
-                store=store,
-                actions=actions,
-                dry_run=dry_run,
-            )
+            # The worker thread owns the lock: it is held exactly as long as the thread runs,
+            # even if the request is cancelled while waiting.
+            try:
+                swarm = deps.swarm()  # fail fast (503) before fetching anything
+                actions = None if dry_run else deps.actions()
+                mails = deps.fetch_mails()
+                return run_pipeline(
+                    settings=deps.settings,
+                    mails=mails,
+                    swarm=swarm,
+                    store=store,
+                    actions=actions,
+                    dry_run=dry_run,
+                )
+            finally:
+                run_lock.release()
 
         if not run_lock.acquire(blocking=False):
             raise HTTPException(409, "run already in progress")
-        try:
-            return await run_in_threadpool(work)
-        finally:
-            run_lock.release()
+        return await run_in_threadpool(work)
 
     @app.post("/mails/{mail_id}/chat")
     def chat(mail_id: str, body: ChatIn):
