@@ -1,6 +1,6 @@
 # Pigeon HTTP API
 
-Served by `uv run pigeon serve` on `http://127.0.0.1:8000`. JSON everywhere except the chat endpoint. No authentication and no `/api` prefix. The Gmail token and the Anthropic key stay on the server.
+Served by `uv run pigeon serve` on `http://127.0.0.1:8000`. JSON everywhere except the chat endpoint. No authentication and no `/api` prefix. Requests whose `Host` header is not `127.0.0.1` or `localhost` (any port) get `400`. The Gmail token and the Anthropic key stay on the server.
 
 Conventions:
 

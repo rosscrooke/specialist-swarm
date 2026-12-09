@@ -358,3 +358,9 @@ def test_post_runs_409_when_run_in_progress_elsewhere(store):
     r = TestClient(create_app(deps)).post("/runs", json={"dry_run": True})
     assert r.status_code == 409
     assert r.json()["detail"] == "run already in progress"
+
+
+def test_untrusted_host_rejected(client):
+    assert client.get("/approvals", headers={"host": "evil.example.com"}).status_code == 400
+    assert client.get("/approvals", headers={"host": "127.0.0.1:8000"}).status_code == 200
+    assert client.get("/approvals", headers={"host": "localhost:8000"}).status_code == 200

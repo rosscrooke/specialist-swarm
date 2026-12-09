@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -111,6 +112,10 @@ def _mail_out(mail: MailItem, decision: Decision | None) -> MailOut:
 
 def create_app(deps: Deps) -> FastAPI:
     app = FastAPI(title="Pigeon")
+    # Local only: reject other Host headers (blocks DNS-rebinding pages from reaching the API).
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
+    )
     store = deps.store
     run_lock = threading.Lock()
 
