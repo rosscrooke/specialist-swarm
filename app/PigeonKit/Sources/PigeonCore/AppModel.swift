@@ -34,6 +34,12 @@ public final class AppModel {
     public var drafts: [String: String] = [:]
     public var isChatting = false
     public var savedDraftID: [String: String] = [:]
+    /// Replies waiting out the undo window, by mail id → send time.
+    public var pendingSends: [String: Date] = [:]
+    public var sentMessageID: [String: String] = [:]
+    /// Like Mail's "Annuler l'envoi". Tests set it to zero.
+    public var undoSendDelay: Duration = .seconds(5)
+    private var sendTasks: [String: Task<Void, Never>] = [:]
 
     // Autopilot
     public var policy: AutonomyPolicy
@@ -189,6 +195,39 @@ public final class AppModel {
                 drafts[mailID] = draft
             }
         } catch { lastError = error.localizedDescription }
+    }
+
+    /// Schedules the reply; it leaves after `undoSendDelay` unless `cancelSend` is called.
+    public func send(mailID: String) {
+        guard let body = drafts[mailID]?.trimmingCharacters(in: .whitespacesAndNewlines), !body.isEmpty,
+              pendingSends[mailID] == nil, sentMessageID[mailID] == nil else { return }
+        let delay = undoSendDelay
+        pendingSends[mailID] = .now.addingTimeInterval(Double(delay.components.seconds))
+        sendTasks[mailID] = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self else { return }
+            await self.deliver(mailID: mailID, body: body)
+        }
+    }
+
+    public func cancelSend(mailID: String) {
+        sendTasks[mailID]?.cancel()
+        sendTasks[mailID] = nil
+        pendingSends[mailID] = nil
+    }
+
+    /// Waits for a scheduled send to finish (tests, app shutdown).
+    public func waitForSend(mailID: String) async {
+        await sendTasks[mailID]?.value
+    }
+
+    private func deliver(mailID: String, body: String) async {
+        defer {
+            pendingSends[mailID] = nil
+            sendTasks[mailID] = nil
+        }
+        do { sentMessageID[mailID] = try await service.sendReply(mailID: mailID, body: body) }
+        catch { lastError = error.localizedDescription }
     }
 
     public func saveDraft(mailID: String) async {

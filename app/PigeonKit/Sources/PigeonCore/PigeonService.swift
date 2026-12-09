@@ -21,6 +21,9 @@ public protocol PigeonService: Sendable {
     func chat(mailID: String, message: String) -> AsyncThrowingStream<String, Error>
     /// `POST /mails/{id}/draft` `{body}` → Gmail draft id. Never sends.
     func saveDraft(mailID: String, body: String) async throws -> String
+    /// `POST /mails/{id}/send` `{body}` → Gmail message id. Sends the reply in the mail's thread.
+    /// Not in the back team's V0 plan yet (see app/CONTRACT.md).
+    func sendReply(mailID: String, body: String) async throws -> String
 }
 
 /// The Reply Assistant wraps a proposed reply in `<draft>…</draft>`; the last block wins.

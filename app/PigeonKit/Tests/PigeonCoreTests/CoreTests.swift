@@ -64,3 +64,24 @@ import Testing
     #expect(model.autoLog.map(\.mailID) == ["m11"])
     #expect(model.approvals.map(\.kind) == [.unsubscribe, .unsubscribe])
 }
+
+@MainActor @Test func sendLeavesAfterUndoWindow() async {
+    let model = AppModel(service: MockService())
+    model.undoSendDelay = .zero
+    model.drafts["m1"] = "Bonjour Claire, c'est validé."
+    model.send(mailID: "m1")
+    await model.waitForSend(mailID: "m1")
+    #expect(model.sentMessageID["m1"] == "msg-m1")
+    #expect(model.pendingSends["m1"] == nil)
+}
+
+@MainActor @Test func cancelledSendNeverLeaves() async {
+    let model = AppModel(service: MockService())
+    model.undoSendDelay = .seconds(60)
+    model.drafts["m1"] = "Bonjour"
+    model.send(mailID: "m1")
+    #expect(model.pendingSends["m1"] != nil)
+    model.cancelSend(mailID: "m1")
+    #expect(model.pendingSends["m1"] == nil)
+    #expect(model.sentMessageID["m1"] == nil)
+}

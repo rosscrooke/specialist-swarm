@@ -91,6 +91,11 @@ public actor MockService: PigeonService {
 
     public func saveDraft(mailID: String, body: String) async throws -> String { "draft-\(mailID)" }
 
+    public func sendReply(mailID: String, body: String) async throws -> String {
+        log.insert(ActionRecord(id: log.count + 1, mailID: mailID, action: "send_reply", status: .ok, createdAt: .now), at: 0)
+        return "msg-\(mailID)"
+    }
+
     private func sorted(_ mails: some Sequence<Mail>) -> [Mail] {
         mails.sorted { ($0.decision?.priority ?? -1) > ($1.decision?.priority ?? -1) }
     }

@@ -33,6 +33,7 @@ enum Wire {
         try decoder().decode(RunSummaryDTO.self, from: data).model
     }
     static func decodeDraftID(_ data: Data) throws -> String { try decoder().decode(DraftOut.self, from: data).draftID }
+    static func decodeMessageID(_ data: Data) throws -> String { try decoder().decode(SentOut.self, from: data).messageID }
 
     static func encode<T: Encodable>(_ body: T) throws -> Data { try JSONEncoder().encode(body) }
 }
@@ -48,6 +49,11 @@ struct ChatIn: Encodable { let message: String }
 struct DraftIn: Encodable { let body: String }
 
 // MARK: - Response DTOs
+
+struct SentOut: Decodable {
+    let messageID: String
+    enum CodingKeys: String, CodingKey { case messageID = "message_id" }
+}
 
 struct DraftOut: Decodable {
     let draftID: String

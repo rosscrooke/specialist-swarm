@@ -177,6 +177,27 @@ struct Stub {
         }
     }
 
+    @Test func sendReply() async throws {
+        let stub = Stub { _ in .json(#"{"message_id": "m-9"}"#) }
+        #expect(try await stub.service.sendReply(mailID: "18c1", body: "Merci !") == "m-9")
+        #expect(stub.requests.first?.url.path() == "/mails/18c1/send")
+        #expect(try stub.jsonBody() == ["body": "Merci !"])
+    }
+
+    @Test func sendReplyWithoutRouteSaysNotAvailable() async {
+        let stub = Stub { _ in .json(#"{"detail": "Not Found"}"#, status: 404) }
+        await #expect(throws: PigeonHTTPError.status(code: 404, detail: HTTPConstants.sendUnavailable)) {
+            try await stub.service.sendReply(mailID: "18c1", body: "x")
+        }
+    }
+
+    @Test func sendReplyUnknownMailKeepsServerDetail() async {
+        let stub = Stub { _ in .json(#"{"detail": "Mail not found"}"#, status: 404) }
+        await #expect(throws: PigeonHTTPError.status(code: 404, detail: "Mail not found")) {
+            try await stub.service.sendReply(mailID: "18c1", body: "x")
+        }
+    }
+
     @Test func decodingErrorNamesEndpointAndField() async {
         let stub = Stub { _ in .json(#"[{"id": "1"}]"#) }
         do {
