@@ -367,3 +367,22 @@ def test_undecided_mails_retried_next_run(store):
     s = run_pipeline(**kw, mails=[], swarm=swarm)
     assert swarm.calls == [["m03", "m01"]]  # newest first, oldest last
     assert s.processed == 2 and store.is_decided("m01")
+
+
+def test_crash_marks_run_failed(store):
+    class Boom(FakeActions):
+        def ensure_labels(self):
+            raise RuntimeError("labels exploded")
+
+    with pytest.raises(RuntimeError):
+        run_pipeline(
+            settings=Settings(),
+            mails=load_mails(),
+            swarm=FakeSwarm(),
+            store=store,
+            actions=Boom(store),
+            dry_run=False,
+        )
+    run = store.latest_run()
+    assert run.status == "failed" and run.finished_at is not None
+    assert "labels exploded" in run.digest

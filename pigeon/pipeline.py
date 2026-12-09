@@ -56,6 +56,22 @@ def run_pipeline(
     seen = {m.id for m in todo}
     todo += [m for m in store.list_undecided_mails(settings.backfill_max) if m.id not in seen]
     run_id = store.start_run(dry_run)
+    try:
+        return _execute_run(run_id, todo, settings, swarm, store, actions, dry_run)
+    except BaseException as e:
+        store.finish_run(run_id, "failed", f"Run failed: {type(e).__name__}: {e}"[:500])
+        raise
+
+
+def _execute_run(
+    run_id: str,
+    todo: list[MailItem],
+    settings: Settings,
+    swarm: BatchRunner,
+    store: Store,
+    actions: GmailActions | None,
+    dry_run: bool,
+) -> RunSummary:
     summary = RunSummary(run_id=run_id)
     live = actions is not None and not dry_run
     if live:
