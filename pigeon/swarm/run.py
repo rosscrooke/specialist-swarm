@@ -20,6 +20,31 @@ DECISIONS_FILE = "decisions.json"
 LIST_RETRIES = 3  # extra listings after the first, 1 s apart (indexing lag)
 
 
+def session_budget(budget_cents: int) -> dict:
+    return {"type": "limit", "max_list_cost": {"amount": str(budget_cents), "currency": "USD"}}
+
+
+def deny_confirmations(
+    client: anthropic.Anthropic,
+    session_id: str,
+    stop_reason,
+    on_event: Callable[[str], None],
+) -> None:
+    """Deny every tool confirmation a requires_action idle is waiting on."""
+    for event_id in getattr(stop_reason, "event_ids", None) or []:
+        on_event(f"[deny] tool confirmation {event_id}")
+        try:
+            client.beta.sessions.events.send(
+                session_id,
+                events=[
+                    {"type": "user.tool_confirmation", "tool_use_id": event_id, "result": "deny"}
+                ],
+                betas=[BETA],
+            )
+        except anthropic.BadRequestError as e:
+            on_event(f"[deny] refused: {e.message}")
+
+
 class DecisionsFormatError(Exception):
     """decisions.json is missing or its top level is unusable."""
 
@@ -109,10 +134,7 @@ class SwarmRunner:
             agent=self.ids.coordinator_id,
             environment_id=self.ids.environment_id,
             title=f"Pigeon batch of {len(mails)} mails",
-            budget={
-                "type": "limit",
-                "max_list_cost": {"amount": str(self.budget_cents), "currency": "USD"},
-            },
+            budget=session_budget(self.budget_cents),
             betas=[BETA],
         )
         message = build_batch_message(mails, date.today())
@@ -173,22 +195,7 @@ class SwarmRunner:
         return "terminated"  # stream closed without a final idle
 
     def _deny(self, session_id: str, stop_reason) -> None:
-        for event_id in getattr(stop_reason, "event_ids", None) or []:
-            self.on_event(f"[deny] tool confirmation {event_id}")
-            try:
-                self.client.beta.sessions.events.send(
-                    session_id,
-                    events=[
-                        {
-                            "type": "user.tool_confirmation",
-                            "tool_use_id": event_id,
-                            "result": "deny",
-                        }
-                    ],
-                    betas=[BETA],
-                )
-            except anthropic.BadRequestError as e:
-                self.on_event(f"[deny] refused: {e.message}")
+        deny_confirmations(self.client, session_id, stop_reason, self.on_event)
 
     def _fetch_decisions(self, session_id: str) -> str:
         for attempt in range(LIST_RETRIES + 1):
