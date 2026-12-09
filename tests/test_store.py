@@ -169,3 +169,12 @@ def test_applied_flag_and_has_live_run(tmp_path):
     assert not store.has_live_run()
     store.finish_run(store.start_run(dry_run=False), "ok", "")
     assert store.has_live_run()
+
+
+def test_store_concurrent_add_approval_dedupes(store):
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        ids = list(pool.map(lambda _: store.add_approval("m1", "delete", ["r"]), range(64)))
+    assert len(set(ids)) == 1
+    assert len(store.list_approvals()) == 1

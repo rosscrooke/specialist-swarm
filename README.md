@@ -66,26 +66,11 @@ Local Python applies every action. The agents see mail content only and never ca
 
 ## Status
 
-Pigeon is **V0, in progress**.
+Pigeon is **V0, code complete**.
 
-Done and reviewed:
+Done and reviewed: project setup, data store, Gmail fetch, unsubscribe gate, Gmail actions, agent definitions and provisioning, swarm batch runner, pipeline and CLI, Reply Assistant, HTTP API.
 
-- Project setup
-- Data store
-- Gmail fetch
-- Unsubscribe gate
-- Gmail actions
-- Agent definitions and provisioning
-- Swarm batch runner
-
-In progress:
-
-- Pipeline and CLI (`pigeon` command)
-- Reply Assistant
-- HTTP API (FastAPI), with endpoints as defined in [`app/CONTRACT.md`](app/CONTRACT.md)
-- First live run
-
-The CLI and API do not work end to end yet.
+Remaining: the first live run, which needs your Google credentials and Anthropic access.
 
 ## Setup
 
@@ -150,8 +135,6 @@ uv run pytest
 
 ## Usage
 
-> **Coming with the pipeline task.** These commands are planned and do not exist yet.
-
 ```sh
 pigeon auth                          # Gmail OAuth sign-in
 pigeon provision                     # create agents, environment, and skills; IDs go to .pigeon_ids.json
@@ -169,6 +152,10 @@ To run once a day at 07:00 with cron:
 ```cron
 0 7 * * * cd /path/to/pigeon-delivery && uv run pigeon run
 ```
+
+## HTTP API
+
+`uv run pigeon serve` starts the API on `http://127.0.0.1:8000` (use `--port` to change it). It is local only, with no authentication. Every endpoint, with request and response examples and error codes, is in [`docs/api-contract.md`](docs/api-contract.md).
 
 ## macOS app
 

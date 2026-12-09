@@ -136,13 +136,11 @@ def _cmd_approve(args, settings: Settings, parser: argparse.ArgumentParser) -> N
 
 
 def _cmd_serve(args, settings: Settings) -> None:
-    try:
-        from pigeon.api import create_app  # arrives in a later task
-    except ImportError:
-        sys.exit("API not available yet.")
     import uvicorn
 
-    uvicorn.run(create_app(settings), host="127.0.0.1", port=args.port)
+    from pigeon.api import build_deps, create_app
+
+    uvicorn.run(create_app(build_deps(settings)), host="127.0.0.1", port=args.port)
 
 
 def main(argv: list[str] | None = None) -> None:
