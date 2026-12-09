@@ -5,10 +5,13 @@ from __future__ import annotations
 import base64
 import re
 import threading
+import time
 from datetime import UTC, datetime
 from email.utils import getaddresses, parseaddr, parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import ClassVar
+
+from googleapiclient.errors import HttpError
 
 from pigeon.store import Store
 from pigeon.swarm.schema import MailItem, Signals, UnsubscribeInfo
@@ -193,8 +196,11 @@ class GmailFetcher:
         first = _headers(msgs[0].get("payload", {}))
         return normalize_addr(first.get("from", ""))[1] == self.user_email
 
-    def fetch_recent(self, lookback_hours: int, max_results: int) -> list[MailItem]:
-        query = f"in:inbox newer_than:{lookback_hours}h"
+    def fetch_recent(
+        self, lookback_hours: int, max_results: int, now: float | None = None
+    ) -> list[MailItem]:
+        now = time.time() if now is None else now
+        query = f"in:inbox after:{int(now) - lookback_hours * 3600}"  # epoch seconds
         ids: list[str] = []
         page_token = None
         while len(ids) < max_results:
@@ -214,11 +220,16 @@ class GmailFetcher:
                 break
         items: list[MailItem] = []
         for mid in ids[:max_results]:
-            raw = self._execute(
-                self.service.users().messages().get(userId="me", id=mid, format="full")
-            )
-            item = parse_message(raw, self.user_email, self.body_limit)
-            item.signals.thread_started_by_user = self._thread_started_by_user(item.thread_id)
+            try:
+                raw = self._execute(
+                    self.service.users().messages().get(userId="me", id=mid, format="full")
+                )
+                item = parse_message(raw, self.user_email, self.body_limit)
+                item.signals.thread_started_by_user = self._thread_started_by_user(item.thread_id)
+            except HttpError as e:
+                if e.status_code != 404:
+                    raise
+                continue  # deleted between list and get
             item.signals.user_has_sent_to_sender = self.has_sent_to(item.from_addr)
             items.append(item)
         return items

@@ -202,9 +202,55 @@ class _Call2:
 def test_fetch_recent_pages_and_signals(tmp_path):
     svc = FullFake()
     f = GmailFetcher(svc, Store(tmp_path / "t.db"), "me@x.com", 2000)
-    items = f.fetch_recent(24, 3)
+    items = f.fetch_recent(24, 3, now=1_765_000_000.5)
     assert [i.id for i in items] == ["m1", "m4", "m5"]
-    assert svc.queries[0] == "in:inbox newer_than:24h"
+    assert svc.queries[0] == f"in:inbox after:{1_765_000_000 - 24 * 3600}"
     assert [i.signals.thread_started_by_user for i in items] == [False, True, False]
     assert all(i.signals.user_has_sent_to_sender is False for i in items)
     assert len(f.fetch_recent(24, 2)) == 2
+
+
+def _http_error(status):
+    import types
+
+    from googleapiclient.errors import HttpError
+
+    return HttpError(resp=types.SimpleNamespace(status=status, reason="Err"), content=b"")
+
+
+class _Raise:
+    def __init__(self, status):
+        self.status = status
+
+    def execute(self):
+        raise _http_error(self.status)
+
+
+class GoneFake(FullFake):
+    def __init__(self, gone_message=None, gone_thread=None, status=404):
+        super().__init__()
+        self.gone_message, self.gone_thread, self.status = gone_message, gone_thread, status
+
+    def get(self, **kw):
+        if self._kind == "messages" and kw["id"] == self.gone_message:
+            return _Raise(self.status)
+        if self._kind == "threads" and kw["id"] == self.gone_thread:
+            return _Raise(self.status)
+        return super().get(**kw)
+
+
+def test_fetch_skips_deleted_message(tmp_path):
+    store = Store(tmp_path / "t.db")
+    f = GmailFetcher(GoneFake(gone_message="m4"), store, "me@x.com", 2000)
+    assert [i.id for i in f.fetch_recent(24, 3)] == ["m1", "m5"]
+    f = GmailFetcher(GoneFake(gone_thread="t_m4"), store, "me@x.com", 2000)
+    assert [i.id for i in f.fetch_recent(24, 3)] == ["m1", "m5"]
+
+
+def test_fetch_other_http_errors_propagate(tmp_path):
+    from googleapiclient.errors import HttpError
+
+    svc = GoneFake(gone_message="m4", status=500)
+    f = GmailFetcher(svc, Store(tmp_path / "t.db"), "me@x.com", 2000)
+    with pytest.raises(HttpError):
+        f.fetch_recent(24, 3)
