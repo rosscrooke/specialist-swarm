@@ -265,8 +265,48 @@ def test_fetch_for_run_backfills_on_empty_store(store):
     assert f.calls == [(720, 77)]
 
 
-def test_fetch_for_run_is_incremental_once_mail_exists(store):
-    store.upsert_mail(load_mails()[0])
+def test_fetch_for_run_is_incremental_once_live_run_finished(store):
+    store.finish_run(store.start_run(dry_run=False), "ok", "")
     f = FakeFetcher()
     fetch_for_run(f, store, Settings(lookback_hours=12))
     assert f.calls == [(12, 500)]
+
+
+def test_fetch_for_run_backfills_until_first_live_run(store):
+    store.upsert_mail(load_mails()[0])
+    store.finish_run(store.start_run(dry_run=True), "ok", "")
+    f = FakeFetcher()
+    fetch_for_run(f, store, Settings(backfill_max=50, lookback_hours=12))
+    assert f.calls == [(720, 50)]
+
+
+def _dry_then_live(store):
+    swarm, actions = FakeSwarm(), FakeActions(store)
+    kw = {"settings": Settings(), "mails": load_mails(), "swarm": swarm, "store": store}
+    run_pipeline(**kw, actions=actions, dry_run=True)
+    live = run_pipeline(**kw, actions=actions, dry_run=False)
+    return swarm, actions, live
+
+
+def test_dry_run_then_live_applies_actions(store):
+    swarm, actions, live = _dry_then_live(store)
+    assert len(swarm.calls) == 1
+    assert sorted(c[1] for c in actions.calls if c[0] == "flag") == ["m01", "m02"]
+    assert sorted(c[1] for c in actions.calls if c[0] == "unsub") == ["m09", "m10"]
+    assert live.auto_unsubscribed == 2
+    assert kinds(store) == [("m06", "delete"), ("m11", "unsubscribe"), ("m12", "unsubscribe")]
+    assert store.list_unapplied_decisions() == []
+
+
+def test_live_run_does_not_reapply(store):
+    _, actions, _ = _dry_then_live(store)
+    before = len(actions.calls)
+    run_pipeline(
+        settings=Settings(),
+        mails=load_mails(),
+        swarm=FakeSwarm(),
+        store=store,
+        actions=actions,
+        dry_run=False,
+    )
+    assert [c for c in actions.calls[before:] if c[0] != "ensure_labels"] == []

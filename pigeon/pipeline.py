@@ -31,8 +31,8 @@ class RunSummary:
 
 
 def fetch_for_run(fetcher: GmailFetcher, store: Store, settings: Settings) -> list[MailItem]:
-    """First run backfills a month; later runs only look back `lookback_hours`."""
-    if not store.has_any_mail():
+    """Until a live run has finished, backfill a month; afterwards look back `lookback_hours`."""
+    if not store.has_live_run():
         return fetcher.fetch_recent(
             lookback_hours=BACKFILL_HOURS, max_results=settings.backfill_max
         )
@@ -83,6 +83,13 @@ def run_pipeline(
             _apply(
                 by_id[d.mail_id], d, settings, store, actions if live else None, summary, dry_run
             )
+            if live:
+                store.mark_applied(d.mail_id)
+
+    if live:  # decisions kept from earlier dry runs are applied without calling the swarm
+        for mail, d in store.list_unapplied_decisions():
+            _apply(mail, d, settings, store, actions, summary, dry_run=False)
+            store.mark_applied(mail.id)
 
     summary.digest = "\n\n".join(digests)
     store.finish_run(run_id, "ok" if all_ran else "partial", summary.digest)

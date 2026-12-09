@@ -153,3 +153,19 @@ def test_run_lifecycle_latest_run(store):
     assert latest.finished_at is not None and latest.dry_run is False
     assert latest.started_at.tzinfo is not None
     assert latest.finished_at - latest.started_at < timedelta(minutes=1)
+
+
+def test_applied_flag_and_has_live_run(tmp_path):
+    store = Store(tmp_path / "s.db")
+    store.upsert_mail(make_mail("m1"))
+    store.save_decision("r", make_decision("m1"))
+    assert [d.mail_id for _, d in store.list_unapplied_decisions()] == ["m1"]
+    store.mark_applied("m1")
+    assert store.list_unapplied_decisions() == []
+    assert not store.has_live_run()
+    store.finish_run(store.start_run(dry_run=True), "ok", "")
+    assert not store.has_live_run()
+    store.start_run(dry_run=False)  # unfinished does not count
+    assert not store.has_live_run()
+    store.finish_run(store.start_run(dry_run=False), "ok", "")
+    assert store.has_live_run()

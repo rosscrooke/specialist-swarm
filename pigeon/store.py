@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS decisions (
     category TEXT NOT NULL,
     priority INTEGER NOT NULL,
     flag_today INTEGER NOT NULL,
-    data TEXT NOT NULL
+    data TEXT NOT NULL,
+    applied INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS runs (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -104,6 +105,9 @@ class Store:
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        cols = {r["name"] for r in self.db.execute("PRAGMA table_info(decisions)")}
+        if "applied" not in cols:
+            self.db.execute("ALTER TABLE decisions ADD COLUMN applied INTEGER NOT NULL DEFAULT 0")
         self.db.commit()
 
     # mails
@@ -145,6 +149,14 @@ class Store:
         )
         self.db.commit()
 
+    def has_live_run(self) -> bool:
+        return (
+            self.db.execute(
+                "SELECT 1 FROM runs WHERE dry_run=0 AND finished_at IS NOT NULL LIMIT 1"
+            ).fetchone()
+            is not None
+        )
+
     def latest_run(self) -> RunRecord | None:
         r = self.db.execute("SELECT * FROM runs ORDER BY seq DESC LIMIT 1").fetchone()
         if not r:
@@ -179,6 +191,20 @@ class Store:
     def mark_undecided(self, run_id: str, mail_id: str) -> None:
         self.db.execute("DELETE FROM decisions WHERE mail_id=?", (mail_id,))
         self.db.commit()
+
+    def mark_applied(self, mail_id: str) -> None:
+        self.db.execute("UPDATE decisions SET applied=1 WHERE mail_id=?", (mail_id,))
+        self.db.commit()
+
+    def list_unapplied_decisions(self) -> list[tuple[MailItem, Decision]]:
+        rows = self.db.execute(
+            "SELECT m.data AS mail, d.data AS decision FROM decisions d "
+            "JOIN mails m ON m.id = d.mail_id WHERE d.applied = 0 ORDER BY m.date"
+        )
+        return [
+            (MailItem.model_validate_json(r["mail"]), Decision.model_validate_json(r["decision"]))
+            for r in rows
+        ]
 
     def get_decision(self, mail_id: str) -> Decision | None:
         row = self.db.execute("SELECT data FROM decisions WHERE mail_id=?", (mail_id,)).fetchone()
