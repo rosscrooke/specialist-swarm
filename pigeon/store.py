@@ -338,6 +338,16 @@ class Store:
         return self._approval(r) if r else None
 
     @_locked
+    def claim_approval(self, id: int, status: Literal["approved", "rejected"]) -> bool:
+        """Atomically move a pending approval to `status`; False if it was not pending."""
+        cur = self.db.execute(
+            "UPDATE approvals SET status=?, resolved_at=? WHERE id=? AND status='pending'",
+            (status, _ts(_now()), id),
+        )
+        self.db.commit()
+        return cur.rowcount == 1
+
+    @_locked
     def resolve_approval(
         self, id: int, status: Literal["approved", "rejected", "done", "failed"]
     ) -> None:

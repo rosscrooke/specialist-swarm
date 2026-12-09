@@ -386,3 +386,48 @@ def test_crash_marks_run_failed(store):
     run = store.latest_run()
     assert run.status == "failed" and run.finished_at is not None
     assert "labels exploded" in run.digest
+
+
+def test_double_approve_runs_action_once(store):
+    import threading
+    import time
+
+    for m in load_mails():
+        store.upsert_mail(m)
+
+    class Slow(FakeActions):
+        def trash(self, mail_id):
+            time.sleep(0.05)
+            return super().trash(mail_id)
+
+    actions = Slow(store)
+    aid = _pending(store, "m06", "delete")
+    results = []
+
+    def approve():
+        try:
+            results.append(resolve_approval(store, actions, aid, True).status)
+        except ValueError:
+            results.append("not pending")
+
+    threads = [threading.Thread(target=approve) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert [c for c in actions.calls if c[0] == "trash"] == [("trash", "m06")]
+    assert sorted(results) == ["done", "not pending"]
+
+
+def test_approve_action_exception_marks_failed(store):
+    for m in load_mails():
+        store.upsert_mail(m)
+
+    class Broken(FakeActions):
+        def trash(self, mail_id):
+            raise RuntimeError("no gmail")
+
+    aid = _pending(store, "m06", "delete")
+    with pytest.raises(RuntimeError):
+        resolve_approval(store, Broken(store), aid, True)
+    assert store.get_approval(aid).status == "failed"

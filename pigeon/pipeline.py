@@ -166,17 +166,19 @@ def resolve_approval(
     approval = store.get_approval(approval_id)
     if approval is None:
         raise KeyError(f"approval {approval_id} not found")
-    if approval.status != "pending":
-        raise ValueError(f"approval {approval_id} is already {approval.status}")
-    if not approve:
-        store.resolve_approval(approval_id, "rejected")
-    else:
-        mail = store.get_mail(approval.mail_id)
-        if mail is None:
-            ok = False
-        elif approval.kind == "delete":
-            ok = actions.trash(mail.id)
-        else:
-            ok = actions.unsubscribe(mail, allow_get=True)
-        store.resolve_approval(approval_id, "done" if ok else "failed")
+    # The claim is atomic, so two concurrent approvals can never both run the action.
+    if not store.claim_approval(approval_id, "approved" if approve else "rejected"):
+        raise ValueError(f"approval {approval_id} is not pending")
+    if approve:
+        ok = False
+        try:
+            mail = store.get_mail(approval.mail_id)
+            if mail is None:
+                ok = False
+            elif approval.kind == "delete":
+                ok = actions.trash(mail.id)
+            else:
+                ok = actions.unsubscribe(mail, allow_get=True)
+        finally:  # never leave a claimed approval stuck in "approved"
+            store.resolve_approval(approval_id, "done" if ok else "failed")
     return store.get_approval(approval_id)
