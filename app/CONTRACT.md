@@ -1,0 +1,29 @@
+# Contrat front ↔ back
+
+L'app macOS parle au serveur FastAPI de l'équipe back (`uv run pigeon serve`, par défaut `http://127.0.0.1:8000`).
+Source : plan V0 du back (branche `v0-swarm-design`, `docs/superpowers/plans/2026-12-09-pigeon-v0.md`, tâches 2, 8, 9 et 10).
+Le jeton Gmail et la clé Anthropic restent sur le serveur, jamais dans l'app.
+
+| Écran de l'app | Endpoint |
+|---|---|
+| Résumé du jour | `GET /digest/today` → `{run_id, finished_at, digest, flagged: [MailOut]}` (404 = aucun tri) |
+| Importants / Catégories | `GET /mails?flagged=&category=` → `[MailOut]` |
+| À répondre | `GET /mails` filtré côté app sur `decision.needs_reply` |
+| Message | `GET /mails/{id}` → `MailDetailOut` (avec `body`) |
+| À approuver | `GET /approvals`, `POST /approvals/{id}` `{approve}` |
+| Journal | `GET /actions?limit=` |
+| Bouton « Trier » | `POST /runs` `{dry_run}` → `RunSummary` |
+| Assistant de réponse | `POST /mails/{id}/chat` `{message}` → texte en flux (`text/plain`) ; le brouillon est entre `<draft>…</draft>` |
+| Enregistrer le brouillon | `POST /mails/{id}/draft` `{body}` → `{draft_id}` (jamais d'envoi) |
+
+Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Category`, `Decision`, `MailItem`, `Approval`, `RunSummary`.
+
+## Points que le plan ne fixe pas (hypothèses de l'app, à confirmer par le back)
+
+- `MailOut` = champs de `MailItem` sans `body`, plus `decision` (objet `Decision` ou `null`).
+- `GET /actions` : champs de `ActionRecord` non définis. L'app lit `id`, `mail_id`, `action`, `status`, `detail`, et la date dans `created_at`, `at` ou `timestamp`.
+- Dates pydantic en ISO 8601. Une date sans fuseau est lue en UTC.
+- Il n'y a pas de filtre `needs_reply` côté serveur : l'app filtre elle-même.
+- Une `category` inconnue est lue comme `other`. `run_id` peut être une chaîne ou un entier.
+- Pas d'authentification ni de préfixe `/api`.
+- Approbation par lots : pas d'endpoint groupé, l'app envoie un `POST /approvals/{id}` par décision, en parallèle. Un `POST /approvals/batch` `{ids, approve}` serait plus rapide.

@@ -17,3 +17,8 @@ pigeon.db
 
 # Local tooling
 .superpowers/
+
+# macOS app
+app/Pigeon.xcodeproj/
+.build/
+DerivedData/

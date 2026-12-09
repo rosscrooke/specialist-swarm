@@ -1,0 +1,158 @@
+import Foundation
+import Observation
+
+/// Shared UI state. Every section reads/writes this; only the app shell creates it.
+@MainActor
+@Observable
+public final class AppModel {
+    public let service: PigeonService
+
+    // Navigation (Mail-like: mailbox → list → message)
+    public var mailbox: Mailbox = .digest
+    public var selectedMailID: String?
+
+    // Data
+    public var digest: Digest?
+    public var mails: [Mail] = []
+    /// Full mail (with body) of the selection.
+    public var selectedMail: Mail?
+    public var approvals: [Approval] = []
+    public var actions: [ActionRecord] = []
+    /// Badge counts for the sidebar.
+    public var counts: [Mailbox: Int] = [:]
+
+    // Status
+    public var isLoading = false
+    public var isRunning = false
+    public var isResolvingBatch = false
+    public var lastRun: RunSummary?
+    public var lastError: String?
+
+    // Reply Assistant (right-hand panel), per mail
+    public var isReplyPanelOpen = false
+    public var chat: [String: [ChatTurn]] = [:]
+    public var drafts: [String: String] = [:]
+    public var isChatting = false
+    public var savedDraftID: [String: String] = [:]
+
+    public init(service: PigeonService) {
+        self.service = service
+    }
+
+    // MARK: Loading
+
+    /// Reloads the current mailbox and the sidebar counts.
+    public func reload() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            switch mailbox {
+            case .digest: digest = try await service.digestToday()
+            case .flagged: mails = try await service.mails(flagged: true, category: nil)
+            case .needsReply: mails = try await service.mails(flagged: nil, category: nil).filter { $0.decision?.needsReply == true }
+            case .category(let c): mails = try await service.mails(flagged: nil, category: c)
+            case .approvals:
+                approvals = try await service.approvals()
+                // Approval rows show the mail's sender and subject.
+                mails = try await service.mails(flagged: nil, category: nil)
+            case .actions: actions = try await service.actions(limit: 200)
+            }
+            try await refreshCounts()
+        } catch { lastError = error.localizedDescription }
+    }
+
+    private func refreshCounts() async throws {
+        let all = try await service.mails(flagged: nil, category: nil)
+        var c: [Mailbox: Int] = [
+            .flagged: all.filter { $0.decision?.flagToday == true }.count,
+            .needsReply: all.filter { $0.decision?.needsReply == true }.count,
+            .approvals: try await service.approvals().count,
+        ]
+        for cat in Category.allCases { c[.category(cat)] = all.filter { $0.decision?.category == cat }.count }
+        counts = c
+    }
+
+    public func open(_ box: Mailbox) async {
+        mailbox = box
+        selectedMailID = nil
+        selectedMail = nil
+        await reload()
+    }
+
+    public func select(mailID: String?) async {
+        selectedMailID = mailID
+        selectedMail = nil
+        guard let mailID else { return }
+        do { selectedMail = try await service.mail(id: mailID) }
+        catch { lastError = error.localizedDescription }
+    }
+
+    // MARK: Actions
+
+    public func resolve(_ approval: Approval, approve: Bool) async {
+        do {
+            _ = try await service.resolveApproval(id: approval.id, approve: approve)
+            approvals.removeAll { $0.id == approval.id }
+            counts[.approvals] = approvals.count
+        } catch { lastError = error.localizedDescription }
+    }
+
+    /// Batch approve/reject. The API has no batch endpoint: one request per approval, run concurrently.
+    /// Successes leave the list; failures stay and are reported in `lastError`.
+    public func resolve(batch: [Approval], approve: Bool) async {
+        guard !batch.isEmpty else { return }
+        isResolvingBatch = true
+        defer { isResolvingBatch = false }
+        let service = service
+        let results = await withTaskGroup(of: (Int, Bool).self) { group in
+            for approval in batch {
+                group.addTask {
+                    do { _ = try await service.resolveApproval(id: approval.id, approve: approve); return (approval.id, true) }
+                    catch { return (approval.id, false) }
+                }
+            }
+            var collected: [(Int, Bool)] = []
+            for await result in group { collected.append(result) }
+            return collected
+        }
+        let done = Set(results.filter(\.1).map(\.0))
+        approvals.removeAll { done.contains($0.id) }
+        counts[.approvals] = approvals.count
+        let failed = results.count - done.count
+        if failed > 0 { lastError = "\(failed) décision(s) sur \(results.count) n'ont pas pu être appliquées." }
+    }
+
+    public func runTriage(dryRun: Bool) async {
+        isRunning = true
+        defer { isRunning = false }
+        do {
+            lastRun = try await service.startRun(dryRun: dryRun)
+            await reload()
+        } catch { lastError = error.localizedDescription }
+    }
+
+    // MARK: Reply Assistant
+
+    public func sendChat(_ message: String, mailID: String) async {
+        isChatting = true
+        defer { isChatting = false }
+        chat[mailID, default: []].append(ChatTurn(role: .user, text: message))
+        let reply = ChatTurn(role: .assistant, text: "")
+        chat[mailID, default: []].append(reply)
+        do {
+            for try await chunk in service.chat(mailID: mailID, message: message) {
+                guard let i = chat[mailID]?.firstIndex(where: { $0.id == reply.id }) else { break }
+                chat[mailID]?[i].text += chunk
+            }
+            if let text = chat[mailID]?.last?.text, let draft = DraftExtractor.lastDraft(in: text) {
+                drafts[mailID] = draft
+            }
+        } catch { lastError = error.localizedDescription }
+    }
+
+    public func saveDraft(mailID: String) async {
+        guard let body = drafts[mailID], !body.isEmpty else { return }
+        do { savedDraftID[mailID] = try await service.saveDraft(mailID: mailID, body: body) }
+        catch { lastError = error.localizedDescription }
+    }
+}

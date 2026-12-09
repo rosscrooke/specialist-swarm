@@ -1,0 +1,35 @@
+# Generate the Xcode project: `cd app && xcodegen` → Pigeon.xcodeproj
+name: Pigeon
+options:
+  bundleIdPrefix: com.theodo
+  deploymentTarget:
+    macOS: "15.0"
+packages:
+  PigeonKit:
+    path: PigeonKit
+targets:
+  Pigeon:
+    type: application
+    platform: macOS
+    sources: [Pigeon]
+    dependencies:
+      - package: PigeonKit
+        product: PigeonKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.theodo.pigeon
+        DEVELOPMENT_TEAM: 4WTQGGKVHL
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Pigeon
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    entitlements:
+      path: Pigeon/Pigeon.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
