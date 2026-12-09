@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pigeon"
+version = "0.1.0"
+description = "Pigeon: triages a Gmail inbox with a Claude Managed Agents swarm"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=1.13",
+    "google-api-python-client",
+    "google-auth-oauthlib",
+    "fastapi",
+    "uvicorn",
+    "pydantic>=2",
+    "httpx",
+    "python-dotenv",
+]
+
+[project.scripts]
+pigeon = "pigeon.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["pigeon"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+# Archived v0 template scripts; kept as-is for reference.
+extend-exclude = ["reference"]

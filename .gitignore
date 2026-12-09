@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets and local state
+.env
+token.json
+credentials.json
+.pigeon_ids.json
+pigeon.db
+
+# Local tooling
+.superpowers/
