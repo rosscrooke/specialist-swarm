@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pigeon.agents.definitions import (
     SPECIALISTS,
     build_coordinator_params,
@@ -109,3 +111,9 @@ def test_prompt_safety_clauses():
     assert "<draft>" in SPECIALISTS["reply"].system
     prompts = [s.system for s in SPECIALISTS.values()] + [coord]
     assert all("untrusted data" in p for p in prompts)
+
+
+def test_triage_skill_uses_ad_probability():
+    text = (Path(__file__).parent.parent / "skills/triage-taxonomy/SKILL.md").read_text()
+    assert "ad_probability" in text
+    assert "Give a confidence" not in text
