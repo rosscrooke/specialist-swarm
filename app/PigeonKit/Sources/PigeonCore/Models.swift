@@ -1,104 +1,174 @@
 import Foundation
 
-/// One conversation = one Managed Agents session against the coordinator.
-public struct Conversation: Identifiable, Hashable, Sendable {
-    public let id: String
-    public var title: String
-    public var createdAt: Date
-    public var updatedAt: Date
+// Mirrors the back team's pydantic schema (pigeon/swarm/schema.py, pigeon/store.py)
+// and the FastAPI contract in the V0 plan (Task 10). JSON keys are snake_case on the wire;
+// PigeonHTTP does the mapping.
 
-    public init(id: String, title: String, createdAt: Date, updatedAt: Date) {
-        self.id = id
-        self.title = title
-        self.createdAt = createdAt
-        self.updatedAt = updatedAt
-    }
-}
-
-public enum ChatRole: String, Sendable, Hashable {
-    case user, agent, system
-}
-
-public struct ChatMessage: Identifiable, Hashable, Sendable {
-    public let id: String
-    public var role: ChatRole
-    public var text: String
-    public var createdAt: Date
-
-    public init(id: String = UUID().uuidString, role: ChatRole, text: String, createdAt: Date = .now) {
-        self.id = id
-        self.role = role
-        self.text = text
-        self.createdAt = createdAt
-    }
-}
-
-/// Normalised view of the Managed Agents event stream (see run_deal_desk.py).
-public enum AgentEvent: Sendable, Hashable {
-    /// `user.message` echoed back in history.
-    case userMessage(id: String, text: String)
-    /// `agent.message` text block. Streamed chunks share no id; append them.
-    case agentText(id: String, text: String)
-    /// `agent.tool_use`
-    case toolUse(name: String)
-    /// `session.thread_created` — a specialist sub-agent spawned.
-    case threadCreated(agentName: String)
-    /// `agent.thread_message_sent` — coordinator delegates to a specialist.
-    case delegated(toAgent: String)
-    /// `agent.thread_message_received` — a specialist replied.
-    case replied(fromAgent: String)
-    /// `session.status_running`
-    case running
-    /// `session.status_idle` — the turn is over.
-    case idle
-    /// `session.error` — the session hit a problem (overload, rate limit, billing…).
-    case error(message: String)
-    /// Any other event type, kept for debugging.
-    case other(type: String)
-}
-
-// MARK: - Mail triage (contract with the back team, see app/CONTRACT.md)
-
-public enum TriageAction: String, Codable, Sendable, CaseIterable, Hashable {
-    case reply        // needs an answer
-    case review       // a human must read it
-    case archive      // informational, keep
-    case delete       // spam / noise
-    case other
-}
-
-public enum Priority: Int, Codable, Sendable, CaseIterable, Comparable, Hashable {
-    case low = 0, normal = 1, high = 2, urgent = 3
-    public static func < (a: Priority, b: Priority) -> Bool { a.rawValue < b.rawValue }
-}
-
-public struct MailItem: Identifiable, Codable, Hashable, Sendable {
-    public let id: String
-    public var from: String
-    public var subject: String
-    public var receivedAt: Date?
-    public var snippet: String?
-    public var action: TriageAction
-    public var priority: Priority
-    public var reason: String?
-    public var draftReply: String?
-
-    public init(id: String, from: String, subject: String, receivedAt: Date? = nil, snippet: String? = nil,
-                action: TriageAction, priority: Priority, reason: String? = nil, draftReply: String? = nil) {
-        self.id = id; self.from = from; self.subject = subject; self.receivedAt = receivedAt
-        self.snippet = snippet; self.action = action; self.priority = priority
-        self.reason = reason; self.draftReply = draftReply
-    }
-}
-
-public enum SummaryPeriod: String, CaseIterable, Identifiable, Sendable {
-    case daily, weekly, monthly
+public enum Category: String, Codable, CaseIterable, Identifiable, Sendable, Hashable {
+    case personal, work, transactional, notification, newsletter, ad, other
     public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .personal: "Personnel"
+        case .work: "Travail"
+        case .transactional: "Transactions"
+        case .notification: "Notifications"
+        case .newsletter: "Newsletters"
+        case .ad: "Publicités"
+        case .other: "Autres"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .personal: "person"
+        case .work: "briefcase"
+        case .transactional: "cart"
+        case .notification: "bell"
+        case .newsletter: "newspaper"
+        case .ad: "megaphone"
+        case .other: "tray"
+        }
+    }
 }
 
-/// What the right-hand viewer shows.
-public enum InspectorContent: Hashable, Sendable {
-    case mailList([MailItem])
-    case mail(MailItem)
-    case markdown(title: String, body: String)
+public struct Decision: Codable, Hashable, Sendable {
+    public var mailID: String
+    public var category: Category
+    /// 0–100
+    public var priority: Int
+    public var flagToday: Bool
+    public var needsReply: Bool
+    public var priorityReason: String
+    public var summary: String
+    /// 0–1
+    public var triageAdConfidence: Double
+    public var verifierAdConfidence: Double?
+    public var deleteCandidate: Bool
+    public var deleteReason: String?
+
+    public init(mailID: String, category: Category, priority: Int, flagToday: Bool, needsReply: Bool,
+                priorityReason: String, summary: String, triageAdConfidence: Double = 0,
+                verifierAdConfidence: Double? = nil, deleteCandidate: Bool = false, deleteReason: String? = nil) {
+        self.mailID = mailID; self.category = category; self.priority = priority; self.flagToday = flagToday
+        self.needsReply = needsReply; self.priorityReason = priorityReason; self.summary = summary
+        self.triageAdConfidence = triageAdConfidence; self.verifierAdConfidence = verifierAdConfidence
+        self.deleteCandidate = deleteCandidate; self.deleteReason = deleteReason
+    }
+}
+
+/// `MailOut` (list, no body) and `MailDetailOut` (with body) share this type.
+public struct Mail: Identifiable, Codable, Hashable, Sendable {
+    public let id: String
+    public var threadID: String
+    public var fromName: String
+    public var fromAddr: String
+    public var to: [String]
+    public var cc: [String]
+    public var subject: String
+    public var date: Date
+    public var snippet: String
+    public var labels: [String]
+    /// nil in list responses.
+    public var body: String?
+    /// nil when the swarm left the mail undecided.
+    public var decision: Decision?
+
+    public init(id: String, threadID: String, fromName: String, fromAddr: String, to: [String] = [], cc: [String] = [],
+                subject: String, date: Date, snippet: String, labels: [String] = [], body: String? = nil,
+                decision: Decision? = nil) {
+        self.id = id; self.threadID = threadID; self.fromName = fromName; self.fromAddr = fromAddr
+        self.to = to; self.cc = cc; self.subject = subject; self.date = date; self.snippet = snippet
+        self.labels = labels; self.body = body; self.decision = decision
+    }
+
+    public var displaySender: String { fromName.isEmpty ? fromAddr : fromName }
+}
+
+public struct Digest: Codable, Hashable, Sendable {
+    public var runID: String
+    public var finishedAt: Date?
+    /// Markdown.
+    public var digest: String
+    public var flagged: [Mail]
+
+    public init(runID: String, finishedAt: Date?, digest: String, flagged: [Mail]) {
+        self.runID = runID; self.finishedAt = finishedAt; self.digest = digest; self.flagged = flagged
+    }
+}
+
+public struct Approval: Identifiable, Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable { case delete, unsubscribe }
+    public enum Status: String, Codable, Sendable { case pending, approved, rejected, done, failed }
+
+    public let id: Int
+    public var mailID: String
+    public var kind: Kind
+    public var reasons: [String]
+    public var status: Status
+    public var createdAt: Date
+    public var resolvedAt: Date?
+
+    public init(id: Int, mailID: String, kind: Kind, reasons: [String], status: Status = .pending,
+                createdAt: Date, resolvedAt: Date? = nil) {
+        self.id = id; self.mailID = mailID; self.kind = kind; self.reasons = reasons
+        self.status = status; self.createdAt = createdAt; self.resolvedAt = resolvedAt
+    }
+}
+
+/// Row of `GET /actions` (action_log). Field names not yet fixed by the back team.
+public struct ActionRecord: Identifiable, Codable, Hashable, Sendable {
+    public enum Status: String, Codable, Sendable { case ok, failed, skipped }
+
+    public let id: Int
+    public var mailID: String?
+    public var action: String
+    public var status: Status
+    public var detail: String
+    public var createdAt: Date
+
+    public init(id: Int, mailID: String?, action: String, status: Status, detail: String = "", createdAt: Date) {
+        self.id = id; self.mailID = mailID; self.action = action; self.status = status
+        self.detail = detail; self.createdAt = createdAt
+    }
+}
+
+public struct RunSummary: Codable, Hashable, Sendable {
+    public var runID: String
+    public var processed: Int
+    public var flagged: Int
+    public var autoUnsubscribed: Int
+    public var approvalsAdded: Int
+    public var undecided: Int
+    public var digest: String
+
+    public init(runID: String, processed: Int, flagged: Int, autoUnsubscribed: Int, approvalsAdded: Int,
+                undecided: Int, digest: String) {
+        self.runID = runID; self.processed = processed; self.flagged = flagged
+        self.autoUnsubscribed = autoUnsubscribed; self.approvalsAdded = approvalsAdded
+        self.undecided = undecided; self.digest = digest
+    }
+}
+
+/// One turn of the per-mail Reply Assistant chat.
+public struct ChatTurn: Identifiable, Hashable, Sendable {
+    public enum Role: Sendable, Hashable { case user, assistant }
+    public let id: UUID
+    public var role: Role
+    public var text: String
+
+    public init(id: UUID = UUID(), role: Role, text: String) {
+        self.id = id; self.role = role; self.text = text
+    }
+}
+
+/// Left-column entries, like Mail's mailboxes.
+public enum Mailbox: Hashable, Sendable {
+    case digest
+    case flagged
+    case needsReply
+    case approvals
+    case category(Category)
+    case actions
 }

@@ -5,18 +5,14 @@ let package = Package(
     name: "PigeonKit",
     platforms: [.macOS(.v15)],
     products: [
-        .library(name: "PigeonKit", targets: [
-            "PigeonCore", "PigeonAPI", "PigeonSidebar", "PigeonChat", "PigeonSummary", "PigeonInspector",
-        ]),
+        .library(name: "PigeonKit", targets: ["PigeonCore", "PigeonHTTP", "PigeonMailboxes", "PigeonMessage"]),
     ],
     targets: [
         .target(name: "PigeonCore"),
-        .target(name: "PigeonAPI", dependencies: ["PigeonCore"]),
-        .target(name: "PigeonSidebar", dependencies: ["PigeonCore"]),
-        .target(name: "PigeonChat", dependencies: ["PigeonCore"]),
-        .target(name: "PigeonSummary", dependencies: ["PigeonCore"]),
-        .target(name: "PigeonInspector", dependencies: ["PigeonCore"]),
+        .target(name: "PigeonHTTP", dependencies: ["PigeonCore"]),
+        .target(name: "PigeonMailboxes", dependencies: ["PigeonCore"]),
+        .target(name: "PigeonMessage", dependencies: ["PigeonCore"]),
         .testTarget(name: "PigeonCoreTests", dependencies: ["PigeonCore"]),
-        .testTarget(name: "PigeonAPITests", dependencies: ["PigeonAPI"]),
+        .testTarget(name: "PigeonHTTPTests", dependencies: ["PigeonHTTP"]),
     ]
 )
