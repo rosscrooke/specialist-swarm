@@ -66,11 +66,15 @@ public struct SummaryView: View {
                 }
                 Text("Générer le résumé")
             }
+            .font(.body.weight(.medium))
+            .foregroundStyle(Color(nsColor: .windowBackgroundColor)) // inverted: white on black, black on white
             .frame(minWidth: 200)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 20)
+            .background(Color.primary.opacity(model.isSending ? 0.4 : 1), in: Capsule())
+            .contentShape(Capsule())
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .tint(.primary)
+        .buttonStyle(.plain)
         .disabled(model.isSending)
     }
 
