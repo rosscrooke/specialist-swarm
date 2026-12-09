@@ -38,3 +38,29 @@ import Testing
     #expect(model.approvals.map(\.kind) == [.delete])
     #expect(model.lastError == nil)
 }
+
+@Test func policyDeletesAdsAtNinetyPercentOnly() throws {
+    let mails = MockService.fixture(now: .now)
+    let ad = try #require(mails.first { $0.id == "m11" })         // ad, 0.92 / 0.90
+    let work = try #require(mails.first { $0.id == "m1" })        // work, flagged
+    let deleteAd = Approval(id: 1, mailID: "m11", kind: .delete, reasons: [], createdAt: .now)
+    let deleteWork = Approval(id: 2, mailID: "m1", kind: .delete, reasons: [], createdAt: .now)
+
+    #expect(AutonomyPolicy.assisted.verdict(for: deleteAd, mail: ad) == .act(confidence: 0.9))
+    var strict = AutonomyPolicy.assisted
+    strict.deleteThreshold = 0.95
+    #expect(strict.verdict(for: deleteAd, mail: ad) != .act(confidence: 0.9))
+    #expect(AutonomyPolicy.assisted.verdict(for: deleteWork, mail: work) == .ask("Catégorie protégée : Travail"))
+    #expect(AutonomyPolicy.manual.verdict(for: deleteAd, mail: ad) == .ask("Action automatique désactivée"))
+    var dryRun = AutonomyPolicy.assisted
+    dryRun.applyToGmail = false
+    #expect(dryRun.verdict(for: deleteAd, mail: ad) == .ask("Tri à blanc : Gmail n'est pas modifié"))
+}
+
+@MainActor @Test func autopilotApprovesOnlyWhatPolicyAllows() async {
+    let model = AppModel(service: MockService(), policy: .assisted)
+    await model.autopilot()
+    // m11 delete (0.90) is auto-approved; unsubscribes stay (autoUnsubscribe off).
+    #expect(model.autoLog.map(\.mailID) == ["m11"])
+    #expect(model.approvals.map(\.kind) == [.unsubscribe, .unsubscribe])
+}

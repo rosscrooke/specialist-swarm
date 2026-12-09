@@ -35,8 +35,14 @@ public final class AppModel {
     public var isChatting = false
     public var savedDraftID: [String: String] = [:]
 
-    public init(service: PigeonService) {
+    // Autopilot
+    public var policy: AutonomyPolicy
+    /// What Pigeon did alone during this session, newest first.
+    public var autoLog: [AutoAction] = []
+
+    public init(service: PigeonService, policy: AutonomyPolicy = .assisted) {
         self.service = service
+        self.policy = policy
     }
 
     // MARK: Loading
@@ -127,7 +133,42 @@ public final class AppModel {
         defer { isRunning = false }
         do {
             lastRun = try await service.startRun(dryRun: dryRun)
+            await autopilot()
             await reload()
+        } catch { lastError = error.localizedDescription }
+    }
+
+    /// Resolves every pending approval the policy allows, then prepares drafts if enabled.
+    /// Everything it does lands in `autoLog`; the rest stays in "À approuver".
+    public func autopilot() async {
+        do {
+            let pending = try await service.approvals()
+            let all = try await service.mails(flagged: nil, category: nil)
+            let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            var accepted: [(Approval, Double)] = []
+            for approval in pending {
+                if case let .act(confidence) = policy.verdict(for: approval, mail: byID[approval.mailID]) {
+                    accepted.append((approval, confidence))
+                }
+            }
+            approvals = pending
+            await resolve(batch: accepted.map(\.0), approve: true)
+            let resolved = Set(pending.map(\.id)).subtracting(approvals.map(\.id))
+            for (approval, confidence) in accepted where resolved.contains(approval.id) {
+                let mail = byID[approval.mailID]
+                autoLog.insert(AutoAction(kind: approval.kind == .delete ? .deleted : .unsubscribed, mailID: approval.mailID,
+                                          sender: mail?.displaySender ?? approval.mailID, subject: mail?.subject ?? "",
+                                          confidence: confidence), at: 0)
+            }
+            if policy.autoDrafts {
+                for mail in all where mail.decision?.needsReply == true && drafts[mail.id] == nil {
+                    await sendChat("Propose une réponse à ce mail.", mailID: mail.id)
+                    if drafts[mail.id] != nil {
+                        autoLog.insert(AutoAction(kind: .drafted, mailID: mail.id, sender: mail.displaySender,
+                                                  subject: mail.subject, confidence: nil), at: 0)
+                    }
+                }
+            }
         } catch { lastError = error.localizedDescription }
     }
 
