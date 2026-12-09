@@ -1,0 +1,5 @@
+
+# macOS app
+app/Pigeon.xcodeproj/
+.build/
+DerivedData/
