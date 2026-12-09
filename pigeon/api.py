@@ -6,7 +6,7 @@ import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
@@ -28,7 +28,7 @@ class Deps:
     """Everything the endpoints need. `actions`, `swarm` and `reply` are zero-argument
     providers called only by the endpoints that use them, so the API starts (and read-only
     endpoints work) without Gmail or Anthropic being set up. A provider may raise
-    HTTPException (e.g. 503). Tests inject fakes."""
+    HTTPException (e.g. 503). Tests inject fakes (and a fixed `now`)."""
 
     store: Store
     settings: Settings
@@ -36,6 +36,7 @@ class Deps:
     swarm: Callable[[], Any]
     reply: Callable[[], Any]
     fetch_mails: Callable[[], list[MailItem]]
+    now: Callable[[], datetime] = lambda: datetime.now(UTC)
 
 
 class MailOut(BaseModel):
@@ -126,10 +127,11 @@ def create_app(deps: Deps) -> FastAPI:
 
     @app.get("/digest/today", response_model=DigestOut)
     def digest_today():
-        run = store.latest_run()
+        run = store.latest_finished_run()
         if run is None:
             raise HTTPException(404, "no run yet")
-        flagged = [_mail_out(m, d) for m, d in store.list_mails(flagged=True)]
+        since = deps.now() - timedelta(hours=max(deps.settings.lookback_hours, 24))
+        flagged = [_mail_out(m, d) for m, d in store.list_mails(flagged=True, since=since)]
         return DigestOut(
             run_id=run.id, finished_at=run.finished_at, digest=run.digest, flagged=flagged
         )

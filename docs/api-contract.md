@@ -69,7 +69,7 @@ Conventions:
 
 ### GET /digest/today
 
-Latest run's digest and every mail currently flagged for today, highest priority first.
+The digest of the latest run that has finished (a run still in progress is skipped), and the mails flagged for today whose date falls in the last `max(lookback_hours, 24)` hours, highest priority first. A run that found no new mail stores the digest `"No new mail since the last run."`.
 
 ```json
 {
@@ -80,7 +80,7 @@ Latest run's digest and every mail currently flagged for today, highest priority
 }
 ```
 
-`finished_at` is `null` while a run is unfinished. Errors: `404` no run yet.
+Errors: `404` no finished run yet.
 
 ### GET /mails?flagged=&category=
 

@@ -180,7 +180,19 @@ class Store:
 
     @_locked
     def latest_run(self) -> RunRecord | None:
-        r = self.db.execute("SELECT * FROM runs ORDER BY seq DESC LIMIT 1").fetchone()
+        return self._run(self.db.execute("SELECT * FROM runs ORDER BY seq DESC LIMIT 1").fetchone())
+
+    @_locked
+    def latest_finished_run(self) -> RunRecord | None:
+        """The newest run that is no longer running."""
+        return self._run(
+            self.db.execute(
+                "SELECT * FROM runs WHERE status != 'running' ORDER BY seq DESC LIMIT 1"
+            ).fetchone()
+        )
+
+    @staticmethod
+    def _run(r: sqlite3.Row | None) -> RunRecord | None:
         if not r:
             return None
         return RunRecord(

@@ -110,5 +110,7 @@ def test_mailto_same_registrable_domain_auto():
 
 
 def test_one_click_passes_even_with_foreign_mailto():
-    info = UnsubscribeInfo(https_url="https://x.test/u", mailto="mailto:a@other.org", one_click=True)
+    info = UnsubscribeInfo(
+        https_url="https://x.test/u", mailto="mailto:a@other.org", one_click=True
+    )
     assert evaluate_unsubscribe(make_mail(info), make_decision(), T) == (UnsubAction.AUTO, [])

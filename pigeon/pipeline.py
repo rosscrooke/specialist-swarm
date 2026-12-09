@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 
 BACKFILL_HOURS = 24 * 30
 INCREMENTAL_MAX = 500
+NO_NEW_MAIL = "No new mail since the last run."
 
 
 @dataclass
@@ -91,7 +92,7 @@ def run_pipeline(
             _apply(mail, d, settings, store, actions, summary, dry_run=False)
             store.mark_applied(mail.id)
 
-    summary.digest = "\n\n".join(digests)
+    summary.digest = "\n\n".join(digests) if todo else NO_NEW_MAIL
     store.finish_run(run_id, "ok" if all_ran else "partial", summary.digest)
     return summary
 

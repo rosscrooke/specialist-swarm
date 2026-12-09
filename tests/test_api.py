@@ -10,6 +10,8 @@ from pigeon.pipeline import RunSummary
 from pigeon.store import Store
 from pigeon.swarm.schema import Decision, MailItem, Signals
 
+NOW = datetime(2026, 12, 8, 18, tzinfo=UTC)
+
 
 def make_mail(id, hour=12, **kw):
     base = dict(  # noqa: C408
@@ -80,6 +82,7 @@ def client(store, actions):
         swarm=lambda: FakeSwarm(),
         reply=lambda: FakeReply(),
         fetch_mails=list,
+        now=lambda: NOW,
     )
     return TestClient(create_app(deps))
 
@@ -112,6 +115,22 @@ def test_digest_returns_flagged_sorted(client, store):
     assert [m["id"] for m in body["flagged"]] == ["m2", "m1"]
     assert "body" not in body["flagged"][0]
     assert body["flagged"][0]["decision"]["category"] == "personal"
+
+
+def test_digest_skips_running_run(client, store):
+    run = seed(store)
+    store.start_run(False)  # a newer run still in progress
+    body = client.get("/digest/today").json()
+    assert body["run_id"] == run and body["digest"] == "# Digest"
+
+
+def test_digest_flagged_limited_to_window(client, store):
+    seed(store)
+    store.upsert_mail(make_mail("old", date=datetime(2026, 12, 6, 9, tzinfo=UTC)))
+    run = store.start_run(False)
+    store.save_decision(run, make_decision("old", "work", 99, True))
+    store.finish_run(run, "ok", "d")
+    assert [m["id"] for m in client.get("/digest/today").json()["flagged"]] == ["m2", "m1"]
 
 
 def test_mails_filter_flagged(client, store):

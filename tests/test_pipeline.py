@@ -321,3 +321,11 @@ def test_resolved_approval_not_recreated_by_live_run(store):
     live = run_pipeline(**kw, actions=actions, dry_run=False)
     assert store.list_approvals() == []
     assert live.approvals_added == 0
+
+
+def test_digest_not_blank_after_rerun(store):
+    kw = {"settings": Settings(), "mails": load_mails(), "swarm": FakeSwarm(), "store": store}
+    run_pipeline(**kw, actions=None, dry_run=True)
+    s = run_pipeline(**kw, actions=None, dry_run=True)
+    assert s.digest == "No new mail since the last run."
+    assert store.latest_run().digest == "No new mail since the last run."
