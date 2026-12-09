@@ -1,0 +1,22 @@
+{
+ "id": "m7",
+ "threadId": "t_m7",
+ "labelIds": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "snippet": "snip",
+ "internalDate": "1796810400000",
+ "payload": {
+  "headers": [
+   {
+    "name": "Content-Type",
+    "value": "text/plain; charset=\"iso-8859-1\""
+   }
+  ],
+  "mimeType": "text/plain",
+  "body": {
+   "data": "Y2Fm6SBjcuhtZQ=="
+  }
+ }
+}

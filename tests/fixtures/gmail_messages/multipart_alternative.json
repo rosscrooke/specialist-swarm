@@ -1,0 +1,56 @@
+{
+ "id": "m3",
+ "threadId": "t_m3",
+ "labelIds": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "snippet": "snip",
+ "internalDate": "1796810400000",
+ "payload": {
+  "headers": [
+   {
+    "name": "From",
+    "value": "\"Alice A\" <Alice@Example.com>"
+   },
+   {
+    "name": "To",
+    "value": "Me <me@x.com>, Other <o@y.com>"
+   },
+   {
+    "name": "Cc",
+    "value": "C@z.com"
+   },
+   {
+    "name": "Subject",
+    "value": "Hello"
+   },
+   {
+    "name": "Date",
+    "value": "Tue, 09 Dec 2026 10:00:00 +0000"
+   },
+   {
+    "name": "Message-ID",
+    "value": "<m3@example.com>"
+   }
+  ],
+  "mimeType": "multipart/alternative",
+  "body": {
+   "size": 0
+  },
+  "parts": [
+   {
+    "mimeType": "text/plain",
+    "body": {
+     "data": "UExBSU5WRVJTSU9O"
+    }
+   },
+   {
+    "mimeType": "text/html",
+    "body": {
+     "data": "PHA-SFRNTFZFUlNJT048L3A-"
+    }
+   }
+  ]
+ }
+}

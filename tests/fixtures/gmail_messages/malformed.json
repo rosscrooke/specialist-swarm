@@ -1,0 +1,46 @@
+{
+ "id": "m6",
+ "threadId": "t_m6",
+ "labelIds": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "snippet": "snip",
+ "internalDate": "1796810400000",
+ "payload": {
+  "headers": [
+   {
+    "name": "From",
+    "value": "\"Alice A\" <Alice@Example.com>"
+   },
+   {
+    "name": "To",
+    "value": "Me <me@x.com>, Other <o@y.com>"
+   },
+   {
+    "name": "Cc",
+    "value": "C@z.com"
+   },
+   {
+    "name": "Subject",
+    "value": "Hello"
+   },
+   {
+    "name": "Date",
+    "value": "Tue, 09 Dec 2026 10:00:00 +0000"
+   },
+   {
+    "name": "Message-ID",
+    "value": "<m6@example.com>"
+   },
+   {
+    "name": "List-Unsubscribe",
+    "value": "garbage, <>"
+   }
+  ],
+  "mimeType": "text/plain",
+  "body": {
+   "data": "eA=="
+  }
+ }
+}
