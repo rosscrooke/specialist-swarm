@@ -2,6 +2,8 @@
 
 import base64
 import logging
+import re
+from email.errors import HeaderParseError
 from email.message import EmailMessage
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -16,6 +18,8 @@ log = logging.getLogger(__name__)
 LABEL_IMPORTANT = "Pigeon/Important"
 LABEL_UNSUBSCRIBED = "Pigeon/Unsubscribed"
 UNSUB_TIMEOUT = 10.0
+_ADDR_RE = re.compile(r"^[^@\s<>,;]+@[^@\s<>,;]+$")
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def category_label(category: Category) -> str:
@@ -114,7 +118,7 @@ class GmailActions:
                 log.warning("unsubscribe skipped for %s: %s", mail.id, reason)
                 self.store.log_action(mail.id, "unsubscribe", "skipped", reason)
                 return False
-        except (HttpError, httpx.HTTPError) as e:
+        except (HttpError, httpx.HTTPError, ValueError, HeaderParseError) as e:
             self._fail(mail.id, "unsubscribe", e)
             return False
 
@@ -132,9 +136,15 @@ class GmailActions:
 
     def _send_unsubscribe_mail(self, mailto: str) -> None:
         parts = urlsplit(mailto)
+        addr = unquote(parts.path)
+        subject = parse_qs(parts.query).get("subject", ["unsubscribe"])[0]
+        if _CONTROL_RE.search(addr) or not _ADDR_RE.match(addr):
+            raise ValueError(f"invalid mailto address: {addr!r}")
+        if _CONTROL_RE.search(subject):
+            raise ValueError("invalid mailto subject: control characters")
         msg = EmailMessage()
-        msg["To"] = unquote(parts.path)
-        msg["Subject"] = parse_qs(parts.query).get("subject", ["unsubscribe"])[0]
+        msg["To"] = addr
+        msg["Subject"] = subject
         msg.set_content("")
         self.service.users().messages().send(userId="me", body={"raw": _raw(msg)}).execute()
 

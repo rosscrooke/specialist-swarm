@@ -245,3 +245,24 @@ def test_create_draft_no_double_re_and_failure(store):
     bad = make_actions(store, FakeGmail(fail={"drafts.create": 403}))
     assert bad.create_draft(make_mail(), "b") is None
     assert last_action(store).status == "failed"
+
+
+@pytest.mark.parametrize(
+    "mailto",
+    [
+        "mailto:a@x.com%0ABcc:evil@x.com",
+        "mailto:a@x.com?subject=hi%0D%0ABcc:evil@x.com",
+        "mailto:",
+        "mailto:not-an-address",
+    ],
+)
+def test_unsubscribe_mailto_header_injection_rejected(store, mailto):
+    svc = FakeGmail()
+    a = make_actions(store, svc)
+    mail = make_mail(list_unsubscribe=UnsubscribeInfo(mailto=mailto))
+    assert a.unsubscribe(mail) is False
+    assert svc.named("messages.send") == []
+    assert svc.named("messages.modify") == []
+    assert not store.was_unsubscribed("ann@example.com")
+    rec = last_action(store)
+    assert (rec.action, rec.status) == ("unsubscribe", "failed") and rec.detail
