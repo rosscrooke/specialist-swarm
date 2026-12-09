@@ -1,0 +1,155 @@
+"""One daily run: fetch -> swarm -> policy gate -> Gmail actions / approvals -> store."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+
+from pigeon.config import Settings
+from pigeon.gmail.actions import GmailActions
+from pigeon.gmail.fetch import GmailFetcher
+from pigeon.policy import UnsubAction, evaluate_unsubscribe
+from pigeon.store import Approval, Store
+from pigeon.swarm.run import BatchRunner
+from pigeon.swarm.schema import Decision, MailItem
+
+log = logging.getLogger(__name__)
+
+BACKFILL_HOURS = 24 * 30
+INCREMENTAL_MAX = 500
+
+
+@dataclass
+class RunSummary:
+    run_id: str
+    processed: int = 0
+    flagged: int = 0
+    auto_unsubscribed: int = 0
+    approvals_added: int = 0
+    undecided: int = 0
+    digest: str = ""
+
+
+def fetch_for_run(fetcher: GmailFetcher, store: Store, settings: Settings) -> list[MailItem]:
+    """First run backfills a month; later runs only look back `lookback_hours`."""
+    if not store.has_any_mail():
+        return fetcher.fetch_recent(
+            lookback_hours=BACKFILL_HOURS, max_results=settings.backfill_max
+        )
+    return fetcher.fetch_recent(lookback_hours=settings.lookback_hours, max_results=INCREMENTAL_MAX)
+
+
+def run_pipeline(
+    *,
+    settings: Settings,
+    mails: list[MailItem],
+    swarm: BatchRunner,
+    store: Store,
+    actions: GmailActions | None,
+    dry_run: bool,
+) -> RunSummary:
+    for m in mails:
+        store.upsert_mail(m)
+    todo = [m for m in mails if not store.is_decided(m.id)]
+    run_id = store.start_run(dry_run)
+    summary = RunSummary(run_id=run_id)
+    live = actions is not None and not dry_run
+    if live:
+        actions.ensure_labels()
+
+    digests: list[str] = []
+    all_ran = True
+    size = settings.batch_size
+    for start in range(0, len(todo), size):
+        batch = todo[start : start + size]
+        try:
+            parsed = swarm.run_batch(batch)
+        except Exception:
+            log.exception("swarm batch failed")
+            all_ran = False
+            for m in batch:
+                store.mark_undecided(run_id, m.id)
+            summary.undecided += len(batch)
+            continue
+        by_id = {m.id: m for m in batch}
+        for mail_id in parsed.undecided:
+            store.mark_undecided(run_id, mail_id)
+        summary.undecided += len(parsed.undecided)
+        if parsed.digest:
+            digests.append(parsed.digest)
+        for d in parsed.decisions:
+            store.save_decision(run_id, d)
+            summary.processed += 1
+            _apply(
+                by_id[d.mail_id], d, settings, store, actions if live else None, summary, dry_run
+            )
+
+    summary.digest = "\n\n".join(digests)
+    store.finish_run(run_id, "ok" if all_ran else "partial", summary.digest)
+    return summary
+
+
+def _apply(
+    mail: MailItem,
+    d: Decision,
+    settings: Settings,
+    store: Store,
+    actions: GmailActions | None,
+    summary: RunSummary,
+    dry_run: bool,
+) -> None:
+    """Apply one decision. `actions` is None when nothing may touch Gmail."""
+
+    def plan(action: str) -> None:
+        if dry_run:
+            store.log_action(mail.id, action, "skipped", f"dry-run: {action}")
+
+    if d.flag_today:
+        summary.flagged += 1
+    if actions:
+        actions.label_category(mail.id, d.category)
+        if d.flag_today:
+            actions.flag_important(mail.id)
+    else:
+        plan("label_category")
+        if d.flag_today:
+            plan("flag_important")
+
+    action, reasons = evaluate_unsubscribe(mail, d, settings.ad_threshold)
+    if action == UnsubAction.AUTO:
+        if store.was_unsubscribed(mail.from_addr):
+            store.log_action(mail.id, "unsubscribe", "skipped", "sender already unsubscribed")
+        elif actions:
+            if actions.unsubscribe(mail):
+                summary.auto_unsubscribed += 1
+        else:
+            plan("unsubscribe")
+    elif action == UnsubAction.APPROVAL:
+        store.add_approval(mail.id, "unsubscribe", reasons)
+        summary.approvals_added += 1
+
+    if d.delete_candidate:
+        store.add_approval(mail.id, "delete", [d.delete_reason or "flagged as delete candidate"])
+        summary.approvals_added += 1
+
+
+def resolve_approval(
+    store: Store, actions: GmailActions, approval_id: int, approve: bool
+) -> Approval:
+    approval = store.get_approval(approval_id)
+    if approval is None:
+        raise KeyError(f"approval {approval_id} not found")
+    if approval.status != "pending":
+        raise ValueError(f"approval {approval_id} is already {approval.status}")
+    if not approve:
+        store.resolve_approval(approval_id, "rejected")
+    else:
+        mail = store.get_mail(approval.mail_id)
+        if mail is None:
+            ok = False
+        elif approval.kind == "delete":
+            ok = actions.trash(mail.id)
+        else:
+            ok = actions.unsubscribe(mail, allow_get=True)
+        store.resolve_approval(approval_id, "done" if ok else "failed")
+    return store.get_approval(approval_id)

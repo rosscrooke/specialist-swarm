@@ -1,0 +1,334 @@
+[
+  {
+    "id": "m01",
+    "thread_id": "t-m01",
+    "from_name": "Dana Whitfield",
+    "from_addr": "dana@acme-corp.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Q4 budget sign-off needed by Friday",
+    "date": "2026-12-08T09:01:00+00:00",
+    "snippet": "Hi, can you confirm the Q4 budget numbers by Friday? Finance",
+    "body": "Hi, can you confirm the Q4 budget numbers by Friday? Finance is waiting on your approval.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m01@example.com>",
+    "list_unsubscribe": null,
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": false,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m02",
+    "thread_id": "t-m02",
+    "from_name": "Raj Patel",
+    "from_addr": "raj@acme-corp.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Client call moved - can you cover?",
+    "date": "2026-12-08T09:02:00+00:00",
+    "snippet": "The Initech call moved to Thursday 10am. Can you take it? Le",
+    "body": "The Initech call moved to Thursday 10am. Can you take it? Let me know today.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m02@example.com>",
+    "list_unsubscribe": null,
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": false,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m03",
+    "thread_id": "t-m03",
+    "from_name": "Sam Lee",
+    "from_addr": "sam@family.example.org",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Dinner on Sunday?",
+    "date": "2026-12-08T09:03:00+00:00",
+    "snippet": "Are you free Sunday evening? Mum wants to cook.",
+    "body": "Are you free Sunday evening? Mum wants to cook.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m03@example.com>",
+    "list_unsubscribe": null,
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": false,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m04",
+    "thread_id": "t-m04",
+    "from_name": "Shop Example",
+    "from_addr": "orders@shop.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Your order #1042 receipt",
+    "date": "2026-12-08T09:04:00+00:00",
+    "snippet": "Thanks for your purchase. Total: 42.00 EUR.",
+    "body": "Thanks for your purchase. Total: 42.00 EUR.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m04@example.com>",
+    "list_unsubscribe": null,
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": false,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m05",
+    "thread_id": "t-m05",
+    "from_name": "Rail Example",
+    "from_addr": "tickets@rail.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Your e-ticket for 12 Dec",
+    "date": "2026-12-08T09:05:00+00:00",
+    "snippet": "Your booking is confirmed. Ticket attached.",
+    "body": "Your booking is confirmed. Ticket attached.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m05@example.com>",
+    "list_unsubscribe": null,
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": false,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m06",
+    "thread_id": "t-m06",
+    "from_name": "CI Bot",
+    "from_addr": "noreply@ci.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Build #881 passed",
+    "date": "2026-12-08T09:06:00+00:00",
+    "snippet": "The build for main passed in 4m12s.",
+    "body": "The build for main passed in 4m12s.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m06@example.com>",
+    "list_unsubscribe": null,
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": false,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m07",
+    "thread_id": "t-m07",
+    "from_name": "Calendar",
+    "from_addr": "calendar@cal.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Reminder: Team sync at 14:00",
+    "date": "2026-12-08T09:07:00+00:00",
+    "snippet": "Your meeting starts in 1 hour.",
+    "body": "Your meeting starts in 1 hour.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m07@example.com>",
+    "list_unsubscribe": null,
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": false,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m08",
+    "thread_id": "t-m08",
+    "from_name": "Weekly Digest",
+    "from_addr": "news@digest.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "This week in tech",
+    "date": "2026-12-08T09:08:00+00:00",
+    "snippet": "Ten links worth reading this week.",
+    "body": "Ten links worth reading this week.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m08@example.com>",
+    "list_unsubscribe": {
+      "https_url": "https://digest.example.com/unsub?t=1",
+      "mailto": null,
+      "one_click": true
+    },
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": true,
+      "one_click": true
+    }
+  },
+  {
+    "id": "m09",
+    "thread_id": "t-m09",
+    "from_name": "DealZone",
+    "from_addr": "promo@dealzone.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "50% off everything - today only!",
+    "date": "2026-12-08T09:09:00+00:00",
+    "snippet": "Huge sale. Click now!",
+    "body": "Huge sale. Click now!",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m09@example.com>",
+    "list_unsubscribe": {
+      "https_url": "https://dealzone.example.com/unsub?t=1",
+      "mailto": null,
+      "one_click": true
+    },
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": true,
+      "one_click": true
+    }
+  },
+  {
+    "id": "m10",
+    "thread_id": "t-m10",
+    "from_name": "MegaMart",
+    "from_addr": "offers@megamart.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Your exclusive coupon inside",
+    "date": "2026-12-08T09:10:00+00:00",
+    "snippet": "Save big this weekend.",
+    "body": "Save big this weekend.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m10@example.com>",
+    "list_unsubscribe": {
+      "https_url": null,
+      "mailto": "mailto:unsubscribe@megamart.example.com?subject=unsubscribe",
+      "one_click": false
+    },
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": true,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m11",
+    "thread_id": "t-m11",
+    "from_name": "TravelNow",
+    "from_addr": "deals@travelnow.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "Flash sale: flights from 19 EUR",
+    "date": "2026-12-08T09:11:00+00:00",
+    "snippet": "Book now, limited seats.",
+    "body": "Book now, limited seats.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m11@example.com>",
+    "list_unsubscribe": {
+      "https_url": "https://travelnow.example.com/unsub?t=2",
+      "mailto": null,
+      "one_click": false
+    },
+    "signals": {
+      "user_has_sent_to_sender": false,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": true,
+      "one_click": false
+    }
+  },
+  {
+    "id": "m12",
+    "thread_id": "t-m12",
+    "from_name": "Bookworm",
+    "from_addr": "hello@bookworm.example.com",
+    "to": [
+      "me@example.com"
+    ],
+    "cc": [],
+    "subject": "New arrivals you may like",
+    "date": "2026-12-08T09:12:00+00:00",
+    "snippet": "Fresh titles picked for you.",
+    "body": "Fresh titles picked for you.",
+    "labels": [
+      "INBOX"
+    ],
+    "message_id_header": "<m12@example.com>",
+    "list_unsubscribe": {
+      "https_url": "https://bookworm.example.com/unsub?t=1",
+      "mailto": null,
+      "one_click": true
+    },
+    "signals": {
+      "user_has_sent_to_sender": true,
+      "user_in_to": true,
+      "thread_started_by_user": false,
+      "has_list_unsubscribe": true,
+      "one_click": true
+    }
+  }
+]
