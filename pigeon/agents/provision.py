@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ class PigeonIds:
     coordinator_id: str
     agents: dict[str, str]
     skills: dict[str, str]
+    skill_hashes: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def load(cls, path: Path) -> PigeonIds | None:
@@ -38,30 +40,48 @@ class PigeonIds:
         Path(path).write_text(json.dumps(asdict(self), indent=2))
 
 
-def _upload_skills(client: Any, skills_dir: Path, known: dict[str, str]) -> dict[str, str]:
-    ids = dict(known)
+def skill_hash(skill_dir: Path) -> str:
+    """sha256 over a skill directory's files: sorted relative paths plus contents."""
+    root = Path(skill_dir)
+    h = hashlib.sha256()
+    for f in sorted(p for p in root.rglob("*") if p.is_file()):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0")
+        h.update(f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def _upload_skills(
+    client: Any, skills_dir: Path, known: dict[str, str], known_hashes: dict[str, str]
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Create missing skills; upload a new version of any reused skill whose files changed."""
+    ids, hashes = dict(known), dict(known_hashes)
     existing = {s.display_name: s.id for s in client.skills.list(source="custom")}
     for key in SKILL_KEYS:
-        if key in ids:
-            continue
-        if key in existing:
+        skill_dir = Path(skills_dir) / key
+        digest = skill_hash(skill_dir)
+        if key not in ids and key in existing:
             ids[key] = existing[key]
-            continue
-        skill = client.skills.create(display_name=key, files=files_from_dir(Path(skills_dir) / key))
-        ids[key] = skill.id
-    return ids
+        if key not in ids:
+            ids[key] = client.skills.create(display_name=key, files=files_from_dir(skill_dir)).id
+        elif hashes.get(key) != digest:
+            client.skills.versions.create(ids[key], files=files_from_dir(skill_dir))
+        hashes[key] = digest
+    return ids, hashes
 
 
 def provision(client: Any, settings: Settings, skills_dir: Path) -> PigeonIds:
     """Create whatever is missing, reusing IDs saved in settings.ids_path."""
     path = settings.ids_path
     prev = PigeonIds.load(path)
-    skills = _upload_skills(client, skills_dir, prev.skills if prev else {})
+    skills, hashes = _upload_skills(
+        client, skills_dir, prev.skills if prev else {}, prev.skill_hashes if prev else {}
+    )
     state = PigeonIds(
         environment_id=prev.environment_id if prev else "",
         coordinator_id=prev.coordinator_id if prev else "",
         agents=dict(prev.agents) if prev else {},
         skills=skills,
+        skill_hashes=hashes,
     )
     state.save(path)
 

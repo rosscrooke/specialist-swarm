@@ -117,3 +117,64 @@ def test_triage_skill_uses_ad_probability():
     text = (Path(__file__).parent.parent / "skills/triage-taxonomy/SKILL.md").read_text()
     assert "ad_probability" in text
     assert "Give a confidence" not in text
+
+
+def test_skill_hash_changes_with_content(tmp_path):
+    from pigeon.agents.provision import skill_hash
+
+    d = tmp_path / "priority-rules"
+    d.mkdir()
+    (d / "SKILL.md").write_text("v1")
+    h1 = skill_hash(d)
+    assert h1 == skill_hash(d) and len(h1) == 64
+    (d / "SKILL.md").write_text("v2")
+    assert skill_hash(d) != h1
+    (d / "SKILL.md").write_text("v1")
+    (d / "extra.md").write_text("x")
+    assert skill_hash(d) != h1
+
+
+def test_pigeon_ids_loads_without_skill_hashes(tmp_path):
+    import json
+
+    path = tmp_path / "ids.json"
+    old = {"environment_id": "e", "coordinator_id": "c", "agents": {}, "skills": {"a": "s"}}
+    path.write_text(json.dumps(old))
+    ids = PigeonIds.load(path)
+    assert ids.skill_hashes == {}
+    ids.skill_hashes["a"] = "h"
+    ids.save(path)
+    assert PigeonIds.load(path).skill_hashes == {"a": "h"}
+
+
+class _FakeSkills:
+    def __init__(self):
+        self.created, self.versions_created = [], []
+        self.versions = self
+
+    def list(self, source):
+        return []
+
+    def create(self, skill_id=None, *, files, display_name=None):
+        if skill_id is not None:  # versions.create(skill_id, files=...)
+            self.versions_created.append(skill_id)
+            return object()
+        self.created.append(display_name)
+        return type("S", (), {"id": f"skill_{display_name}"})()
+
+
+def test_changed_skill_uploads_new_version(tmp_path):
+    from pigeon.agents.provision import SKILL_KEYS, _upload_skills, skill_hash
+
+    for key in SKILL_KEYS:
+        (tmp_path / key).mkdir()
+        (tmp_path / key / "SKILL.md").write_text(key)
+    client = type("C", (), {"skills": _FakeSkills()})()
+    ids, hashes = _upload_skills(client, tmp_path, {}, {})
+    assert client.skills.created == list(SKILL_KEYS) and client.skills.versions_created == []
+    ids, hashes = _upload_skills(client, tmp_path, ids, hashes)
+    assert client.skills.versions_created == []
+    (tmp_path / "priority-rules" / "SKILL.md").write_text("edited")
+    ids, hashes = _upload_skills(client, tmp_path, ids, hashes)
+    assert client.skills.versions_created == ["skill_priority-rules"]
+    assert hashes["priority-rules"] == skill_hash(tmp_path / "priority-rules")

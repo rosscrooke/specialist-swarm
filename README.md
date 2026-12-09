@@ -147,6 +147,8 @@ pigeon approve ID --no               # reject an action
 pigeon serve                         # HTTP API for the macOS app
 ```
 
+After editing `skills/priority-rules/SKILL.md` (or any skill), run `uv run pigeon provision` to upload the new version.
+
 To run once a day at 07:00 with cron:
 
 ```cron
