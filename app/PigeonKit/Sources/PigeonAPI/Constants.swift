@@ -7,6 +7,7 @@ enum APIConstants {
     static let betaHeader = "managed-agents-2026-04-01"
 
     static let sessionsPath = "v1/sessions"
+    static func sessionPath(_ sessionID: String) -> String { "v1/sessions/\(sessionID)" }
     static func eventsPath(_ sessionID: String) -> String { "v1/sessions/\(sessionID)/events" }
     static func streamPath(_ sessionID: String) -> String { "v1/sessions/\(sessionID)/events/stream" }
 

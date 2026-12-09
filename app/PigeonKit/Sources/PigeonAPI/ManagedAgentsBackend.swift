@@ -35,6 +35,11 @@ public final class ManagedAgentsBackend: AgentBackend {
         return try decode(WireSession.self, from: data).conversation
     }
 
+    /// `DELETE /v1/sessions/{id}`
+    public func deleteConversation(id: String) async throws {
+        _ = try await perform(makeRequest(method: "DELETE", path: APIConstants.sessionPath(id)))
+    }
+
     /// `GET /v1/sessions/{id}/events?order=asc`, all pages.
     public func history(conversationID: String) async throws -> [AgentEvent] {
         let events: [WireEvent] = try await fetchAllPages(

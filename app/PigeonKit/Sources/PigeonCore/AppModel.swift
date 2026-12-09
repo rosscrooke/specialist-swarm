@@ -57,6 +57,14 @@ public final class AppModel {
         } catch { lastError = error.localizedDescription }
     }
 
+    public func deleteConversation(_ id: String) async {
+        do {
+            try await backend.deleteConversation(id: id)
+            conversations.removeAll { $0.id == id }
+            if selectedConversationID == id { await select(nil) }
+        } catch { lastError = error.localizedDescription }
+    }
+
     /// Sends `text` in the selected conversation (creates one if none) and streams the reply.
     public func send(_ text: String) async {
         if selectedConversationID == nil { await newConversation(title: String(text.prefix(60))) }

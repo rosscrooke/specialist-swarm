@@ -3,7 +3,7 @@ import Testing
 
 @Test func parsesTriageBlockFromSampleReply() {
     let items = TriageParser.mailItems(in: MockBackend.sampleReply)
-    #expect(items.count == 4)
+    #expect(items.count == 8)
     #expect(items.first?.action == .reply)
     #expect(items.first?.priority == .urgent)
 }

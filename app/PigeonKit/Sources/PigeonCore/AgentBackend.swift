@@ -5,6 +5,7 @@ import Foundation
 public protocol AgentBackend: Sendable {
     func listConversations() async throws -> [Conversation]
     func createConversation(title: String) async throws -> Conversation
+    func deleteConversation(id: String) async throws
     /// Past events of a session, oldest first.
     func history(conversationID: String) async throws -> [AgentEvent]
     /// Sends a user message and yields events until the session goes idle.

@@ -11,6 +11,7 @@ public struct SidebarView: View {
     @Bindable private var model: AppModel
     @State private var query = ""
     @State private var isRefreshing = false
+    @State private var pendingDeletion: Conversation?
 
     public init(model: AppModel) {
         self.model = model
@@ -61,6 +62,11 @@ public struct SidebarView: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .tag(Item.conversation(conversation.id))
+                            .contextMenu {
+                                Button("Supprimer", systemImage: "trash", role: .destructive) {
+                                    pendingDeletion = conversation
+                                }
+                            }
                     }
                 }
             }
@@ -83,6 +89,22 @@ public struct SidebarView: View {
                 .disabled(isRefreshing)
                 .help("Actualiser les discussions")
             }
+        }
+        .onDeleteCommand {
+            // ⌫ on the selected conversation, like Claude desktop
+            pendingDeletion = model.conversations.first { $0.id == model.selectedConversationID }
+        }
+        .confirmationDialog(
+            "Supprimer la discussion ?",
+            isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+            presenting: pendingDeletion
+        ) { conversation in
+            Button("Supprimer", role: .destructive) {
+                Task { await model.deleteConversation(conversation.id) }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: { conversation in
+            Text("« \(conversation.title) » sera définitivement supprimée.")
         }
         .refreshable { await refresh() }
         .task { await refresh() }
