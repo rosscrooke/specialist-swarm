@@ -33,26 +33,26 @@ extension Priority {
         }
     }
 
-    var color: Color {
-        switch self {
-        case .urgent: .primary
-        case .high: .primary.opacity(0.75)
-        case .normal: .primary.opacity(0.5)
-        case .low: .primary.opacity(0.35)
-        }
-    }
+    /// Mail-style marker: only urgent/high get a visible flag.
+    var isFlagged: Bool { self >= .high }
 }
 
-struct PriorityBadge: View {
-    let priority: Priority
+/// Initials in a thin gray circle, like Apple Mail without contact photos.
+struct SenderAvatar: View {
+    let sender: String
+    var size: CGFloat = 32
+
+    private var initials: String {
+        let name = sender.split(separator: "@").first.map(String.init) ?? sender
+        let parts = name.split(whereSeparator: { ".-_ ".contains($0) })
+        return parts.prefix(2).compactMap(\.first).map { String($0).uppercased() }.joined()
+    }
 
     var body: some View {
-        Text(priority.label)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(priority.color)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(priority.color.opacity(0.15), in: Capsule())
-            .fixedSize()
+        Text(initials.isEmpty ? "?" : initials)
+            .font(.system(size: size * 0.38, weight: .medium))
+            .foregroundStyle(.secondary)
+            .frame(width: size, height: size)
+            .overlay(Circle().stroke(Color.secondary.opacity(0.5), lineWidth: 0.75))
     }
 }
