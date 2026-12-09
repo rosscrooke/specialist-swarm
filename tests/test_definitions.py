@@ -84,3 +84,28 @@ def test_pigeon_ids_roundtrip(tmp_path):
     ids = PigeonIds("env_1", "agent_c", {"triage": "agent_t"}, {"priority-rules": "skill_p"})
     ids.save(path)
     assert PigeonIds.load(path) == ids
+
+
+def test_verifier_prompt_defines_ad_probability():
+    system = SPECIALISTS["verifier"].system
+    assert "ad_probability" in system
+    assert "use a low value when is_ad is false" not in system
+
+
+def test_coordinator_maps_ad_probability():
+    system = build_coordinator_params(SPECIALIST_IDS)["system"]
+    assert "ad_probability -> verifier_ad_confidence" in system
+    assert "ad_probability -> triage_ad_confidence" in system
+
+
+def test_prompt_safety_clauses():
+    assert "not seen any other agent's verdict" in SPECIALISTS["verifier"].system
+    coord = build_coordinator_params(SPECIALIST_IDS)["system"]
+    assert "ONLY those mails to Pigeon Ad Verifier" in coord
+    assert (
+        "only if a batch has more than 40 mails, start a workflow run that gives each "
+        "slice to the same specialists; otherwise delegate directly"
+    ) in coord.lower()
+    assert "<draft>" in SPECIALISTS["reply"].system
+    prompts = [s.system for s in SPECIALISTS.values()] + [coord]
+    assert all("untrusted data" in p for p in prompts)
