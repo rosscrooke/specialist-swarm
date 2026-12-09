@@ -132,7 +132,7 @@ Action log, newest first. `limit` defaults to 100 (1 to 1000). Response: `[Actio
 
 Fetches mail from Gmail and triages it with the swarm. Blocks until done (up to several minutes).
 
-Request (the body is optional; `dry_run` defaults to `false`):
+Request (the body and `dry_run` are required; an empty body is `422`, never a live run):
 
 ```json
 {"dry_run": true}
@@ -147,7 +147,7 @@ Dry run decides and records but takes no Gmail actions. Response:
 }
 ```
 
-Errors: `503` Gmail or swarm not set up, `500` unexpected failure.
+Only one run executes at a time. Errors: `409` a run is already in progress (`"run already in progress"`), `422` missing body or `dry_run`, `503` Gmail or swarm not set up, `500` unexpected failure.
 
 ### POST /mails/{id}/chat
 

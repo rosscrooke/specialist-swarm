@@ -83,7 +83,7 @@ class BatchItemOut(BaseModel):
 
 
 class RunIn(BaseModel):
-    dry_run: bool = False
+    dry_run: bool
 
 
 class ChatIn(BaseModel):
@@ -105,6 +105,7 @@ def _mail_out(mail: MailItem, decision: Decision | None) -> MailOut:
 def create_app(deps: Deps) -> FastAPI:
     app = FastAPI(title="Pigeon")
     store = deps.store
+    run_lock = threading.Lock()
 
     def need_mail(mail_id: str) -> MailItem:
         mail = store.get_mail(mail_id)
@@ -179,8 +180,8 @@ def create_app(deps: Deps) -> FastAPI:
         return store.list_actions(limit)
 
     @app.post("/runs", response_model=RunSummary)
-    async def post_runs(body: RunIn | None = None):
-        dry_run = body.dry_run if body else False
+    async def post_runs(body: RunIn):
+        dry_run = body.dry_run
 
         def work() -> RunSummary:
             swarm = deps.swarm()  # fail fast (503) before fetching anything
@@ -195,7 +196,12 @@ def create_app(deps: Deps) -> FastAPI:
                 dry_run=dry_run,
             )
 
-        return await run_in_threadpool(work)
+        if not run_lock.acquire(blocking=False):
+            raise HTTPException(409, "run already in progress")
+        try:
+            return await run_in_threadpool(work)
+        finally:
+            run_lock.release()
 
     @app.post("/mails/{mail_id}/chat")
     def chat(mail_id: str, body: ChatIn):

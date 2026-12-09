@@ -269,3 +269,42 @@ def test_draft_502_on_gmail_failure(client, store, actions):
     actions.draft_id = None
     r = client.post("/mails/m1/draft", json={"body": "Thanks"})
     assert r.status_code == 502
+
+
+def test_post_runs_requires_body(store):
+    deps = Deps(
+        store=store, settings=Settings(), actions=lambda: pytest.fail("called"),
+        swarm=lambda: pytest.fail("swarm called"), reply=lambda: FakeReply(), fetch_mails=list,
+    )  # fmt: skip
+    c = TestClient(create_app(deps))
+    assert c.post("/runs").status_code == 422
+    assert c.post("/runs", json={}).status_code == 422
+
+
+def test_post_runs_concurrent_returns_409(store, monkeypatch):
+    import threading
+
+    started, release = threading.Event(), threading.Event()
+
+    def slow_pipeline(**kw):
+        started.set()
+        release.wait(5)
+        return RunSummary(run_id="r1")
+
+    monkeypatch.setattr("pigeon.api.run_pipeline", slow_pipeline)
+    deps = Deps(
+        store=store, settings=Settings(), actions=lambda: FakeActions(),
+        swarm=lambda: FakeSwarm(), reply=lambda: FakeReply(), fetch_mails=list,
+    )  # fmt: skip
+    c = TestClient(create_app(deps))
+    first = {}
+    t = threading.Thread(target=lambda: first.update(r=c.post("/runs", json={"dry_run": True})))
+    t.start()
+    assert started.wait(5)
+    r = c.post("/runs", json={"dry_run": True})
+    assert r.status_code == 409
+    assert r.json()["detail"] == "run already in progress"
+    release.set()
+    t.join(5)
+    assert first["r"].status_code == 200
+    assert c.post("/runs", json={"dry_run": True}).status_code == 200

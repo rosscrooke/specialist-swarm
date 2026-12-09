@@ -68,7 +68,7 @@ Local Python applies every action. The agents see mail content only and never ca
 
 Pigeon is **V0, code complete**.
 
-Done and reviewed: project setup, data store, Gmail fetch, unsubscribe gate, Gmail actions, agent definitions and provisioning, swarm batch runner, pipeline and CLI, Reply Assistant, HTTP API.
+Done: project setup, data store, Gmail fetch, unsubscribe gate, Gmail actions, agent definitions and provisioning, swarm batch runner, pipeline and CLI, Reply Assistant, HTTP API.
 
 Remaining: the first live run, which needs your Google credentials and Anthropic access.
 
