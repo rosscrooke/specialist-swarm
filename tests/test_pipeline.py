@@ -329,3 +329,41 @@ def test_digest_not_blank_after_rerun(store):
     s = run_pipeline(**kw, actions=None, dry_run=True)
     assert s.digest == "No new mail since the last run."
     assert store.latest_run().digest == "No new mail since the last run."
+
+
+def test_all_undecided_batch_marks_partial(store):
+    ids = {m.id for m in load_mails()}
+    s = run_pipeline(
+        settings=Settings(),
+        mails=load_mails(),
+        swarm=FakeSwarm(skip=ids),
+        store=store,
+        actions=None,
+        dry_run=True,
+    )
+    assert s.undecided == 12
+    assert store.latest_run().status == "partial"
+
+
+def test_partial_live_run_keeps_backfill(store):
+    run_pipeline(
+        settings=Settings(),
+        mails=load_mails(),
+        swarm=FakeSwarm(skip={"m01"}),
+        store=store,
+        actions=FakeActions(store),
+        dry_run=False,
+    )
+    assert store.latest_run().status == "partial"
+    f = FakeFetcher()
+    fetch_for_run(f, store, Settings(backfill_max=50))
+    assert f.calls == [(720, 50)]
+
+
+def test_undecided_mails_retried_next_run(store):
+    kw = {"settings": Settings(), "store": store, "actions": None, "dry_run": True}
+    run_pipeline(**kw, mails=load_mails(), swarm=FakeSwarm(skip={"m01", "m03"}))
+    swarm = FakeSwarm()
+    s = run_pipeline(**kw, mails=[], swarm=swarm)
+    assert swarm.calls == [["m03", "m01"]]  # newest first, oldest last
+    assert s.processed == 2 and store.is_decided("m01")

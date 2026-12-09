@@ -32,7 +32,7 @@ class RunSummary:
 
 
 def fetch_for_run(fetcher: GmailFetcher, store: Store, settings: Settings) -> list[MailItem]:
-    """Until a live run has finished, backfill a month; afterwards look back `lookback_hours`."""
+    """Until a live run has finished ok, backfill a month; afterwards look back `lookback_hours`."""
     if not store.has_live_run():
         return fetcher.fetch_recent(
             lookback_hours=BACKFILL_HOURS, max_results=settings.backfill_max
@@ -52,6 +52,9 @@ def run_pipeline(
     for m in mails:
         store.upsert_mail(m)
     todo = [m for m in mails if not store.is_decided(m.id)]
+    # Mails left undecided by earlier runs are retried too.
+    seen = {m.id for m in todo}
+    todo += [m for m in store.list_undecided_mails(settings.backfill_max) if m.id not in seen]
     run_id = store.start_run(dry_run)
     summary = RunSummary(run_id=run_id)
     live = actions is not None and not dry_run
@@ -93,7 +96,8 @@ def run_pipeline(
             store.mark_applied(mail.id)
 
     summary.digest = "\n\n".join(digests) if todo else NO_NEW_MAIL
-    store.finish_run(run_id, "ok" if all_ran else "partial", summary.digest)
+    status = "ok" if all_ran and summary.undecided == 0 else "partial"
+    store.finish_run(run_id, status, summary.digest)
     return summary
 
 

@@ -144,6 +144,16 @@ class Store:
         return self.db.execute("SELECT 1 FROM mails LIMIT 1").fetchone() is not None
 
     @_locked
+    def list_undecided_mails(self, limit: int) -> list[MailItem]:
+        """Stored mails without a decision, newest first (oldest last)."""
+        rows = self.db.execute(
+            "SELECT m.data FROM mails m LEFT JOIN decisions d ON d.mail_id = m.id "
+            "WHERE d.mail_id IS NULL ORDER BY m.date DESC LIMIT ?",
+            (limit,),
+        )
+        return [MailItem.model_validate_json(r["data"]) for r in rows]
+
+    @_locked
     def is_decided(self, mail_id: str) -> bool:
         return (
             self.db.execute("SELECT 1 FROM decisions WHERE mail_id=?", (mail_id,)).fetchone()
@@ -173,7 +183,7 @@ class Store:
     def has_live_run(self) -> bool:
         return (
             self.db.execute(
-                "SELECT 1 FROM runs WHERE dry_run=0 AND finished_at IS NOT NULL LIMIT 1"
+                "SELECT 1 FROM runs WHERE dry_run=0 AND status='ok' LIMIT 1"
             ).fetchone()
             is not None
         )
