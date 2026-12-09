@@ -450,3 +450,8 @@ class Store:
             (mail_id, session_id),
         )
         self.db.commit()
+
+    @_locked
+    def clear_chat_session(self, mail_id: str) -> None:
+        self.db.execute("DELETE FROM chat_sessions WHERE mail_id=?", (mail_id,))
+        self.db.commit()
