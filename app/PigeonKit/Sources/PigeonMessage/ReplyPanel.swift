@@ -1,7 +1,8 @@
 import SwiftUI
 import PigeonCore
 
-/// Inspector content: the per-mail Reply Assistant conversation. The draft it proposes shows under the mail (DraftSection).
+/// Inspector content, always available: the general assistant (summary, trash, what to delete or answer,
+/// with action cards) or the Reply Assistant of the selected mail, whose draft shows under the mail.
 public struct ReplyPanel: View {
     let model: AppModel
 
@@ -11,24 +12,27 @@ public struct ReplyPanel: View {
         VStack(spacing: 0) {
             header
             Divider()
-            if let mailID = model.selectedMailID {
+            if model.chatScope == .mail, let mailID = model.selectedMailID {
                 ReplyConversation(model: model, mailID: mailID)
-                ChatBar(model: model)
             } else {
-                ContentUnavailableView("Aucun message sélectionné", systemImage: "envelope")
-                    .frame(maxHeight: .infinity)
+                GeneralConversation(model: model)
             }
+            ChatBar(model: model)
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Assistant de réponse").font(.system(size: 13, weight: .semibold))
-                if let subject = model.selectedMail?.subject {
-                    Text(subject).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                }
+        HStack(alignment: .center, spacing: 8) {
+            Picker("Sujet", selection: scope) {
+                Text("Général").tag(AppModel.ChatScope.general)
+                Text("Ce mail").tag(AppModel.ChatScope.mail)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            if model.chatScope == .mail, let subject = model.selectedMail?.subject {
+                Text(subject).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             Button {
@@ -44,6 +48,12 @@ public struct ReplyPanel: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+    }
+
+    /// "Ce mail" only makes sense with a selection.
+    private var scope: Binding<AppModel.ChatScope> {
+        Binding(get: { model.selectedMailID == nil ? .general : model.chatScope },
+                set: { model.chatScope = model.selectedMailID == nil ? .general : $0 })
     }
 }
 
@@ -85,7 +95,7 @@ private struct ReplyConversation: View {
     }
 }
 
-private struct TurnView: View {
+struct TurnView: View {
     let turn: ChatTurn
 
     var body: some View {
@@ -245,19 +255,23 @@ public struct ChatBar: View {
 
     public init(model: AppModel) { self.model = model }
 
+    private var onMail: Bool { model.chatScope == .mail && model.selectedMailID != nil }
+
     private var placeholder: String {
-        model.selectedMailID == nil ? "Sélectionnez un mail" : "Demandez à Pigeon…"
+        onMail ? "Demandez à Pigeon à propos de ce mail…" : "Demandez à Pigeon…"
     }
 
     public var body: some View {
         Composer(text: $input, placeholder: placeholder, isBusy: model.isChatting) { raw in
-            guard let mailID = model.selectedMailID, let text = MessageFormatting.sendableText(raw) else { return }
+            guard let text = MessageFormatting.sendableText(raw) else { return }
             input = ""
-            model.isReplyPanelOpen = true
-            Task { await model.sendChat(text, mailID: mailID) }
+            if onMail, let mailID = model.selectedMailID {
+                Task { await model.sendChat(text, mailID: mailID) }
+            } else {
+                Task { await model.ask(text) }
+            }
         }
         .focused($focused)
-        .disabled(model.selectedMailID == nil)
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 14)

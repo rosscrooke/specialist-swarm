@@ -15,6 +15,7 @@ Le jeton Gmail et la clé Anthropic restent sur le serveur, jamais dans l'app.
 | Bouton « Trier » | `POST /runs` `{dry_run}` → `RunSummary` |
 | Assistant de réponse | `POST /mails/{id}/chat` `{message}` → texte en flux (`text/plain`) ; le brouillon est entre `<draft>…</draft>` |
 | Enregistrer le brouillon | `POST /mails/{id}/draft` `{body}` → `{draft_id}` (jamais d'envoi) |
+| Assistant général (panneau de droite, mode « Général ») | `POST /chat` `{message, mail_id: null}` → texte en flux : **à ajouter côté back** (hors plan V0) |
 | Envoyer la réponse | `POST /mails/{id}/send` `{body}` → `{message_id}` : **à ajouter côté back** (hors plan V0) |
 
 Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Category`, `Decision`, `MailItem`, `Approval`, `RunSummary`.
@@ -46,3 +47,20 @@ Comportement attendu :
 - `404` avec `detail` = mail inconnu, `502` si Gmail échoue. Une entrée `send_reply` est ajoutée dans `action_log`.
 
 L'app laisse 5 s pour annuler l'envoi avant d'appeler la route. Tant que la route n'existe pas, l'app affiche « L'envoi n'est pas encore disponible sur le serveur Pigeon ».
+
+## Assistant général (demande produit, hors plan V0)
+
+Le panneau de droite est toujours ouvert. En mode « Général », on y pose des questions sur toute la boîte : résumé, corbeille, ce qu'on peut supprimer, ce qui attend une réponse. On agit aussi depuis la réponse.
+
+`POST /chat` avec `{"message": "…", "mail_id": null}` → `text/plain` en flux, comme `/mails/{id}/chat`.
+
+- Côté serveur : un agent qui a accès en lecture au store (mails, décisions, approbations, `action_log`). Il ne fait aucune action lui-même.
+- La réponse peut se terminer par un bloc qui affiche des cartes d'action dans l'app :
+
+````
+```pigeon-ui
+{"mail_ids": ["m1", "m2"], "approval_ids": [3]}
+```
+````
+
+- L'app affiche le bloc sous forme de cartes et ne montre jamais le JSON. Les actions passent par les routes existantes : `POST /approvals/{id}`, et pour répondre, `/mails/{id}/chat` puis `/send` ou `/draft`.

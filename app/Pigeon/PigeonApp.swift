@@ -99,9 +99,10 @@ struct RootView: View {
                 Button {
                     model.isReplyPanelOpen.toggle()
                 } label: {
-                    Label("Assistant de réponse", systemImage: "sidebar.right")
+                    Label("Pigeon", systemImage: "sidebar.right")
                 }
-                .disabled(model.selectedMailID == nil)
+                .keyboardShortcut("j")
+                .help("Parler à Pigeon (⌘J)")
             }
         }
     }
