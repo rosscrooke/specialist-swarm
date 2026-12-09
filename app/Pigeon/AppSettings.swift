@@ -17,10 +17,12 @@ final class AppSettings {
     var appearance: Appearance {
         didSet { defaults.set(appearance.rawValue, forKey: "appearance") }
     }
-    /// `POST /runs {dry_run}`: no Gmail changes. Applied live.
-    var dryRun: Bool {
-        didSet { defaults.set(dryRun, forKey: "dryRun") }
+    /// What Pigeon may do alone (Réglages → Autonomie). Applied live.
+    var policy: AutonomyPolicy {
+        didSet { defaults.set(try? JSONEncoder().encode(policy), forKey: "autonomyPolicy") }
     }
+    /// `POST /runs {dry_run}`.
+    var dryRun: Bool { !policy.applyToGmail }
     /// Bumped on save so the window rebuilds its AppModel.
     private(set) var revision = 0
 
@@ -28,7 +30,8 @@ final class AppSettings {
         serverURL = defaults.string(forKey: "serverURL") ?? Self.defaultServerURL
         useMockData = defaults.object(forKey: "useMockData") as? Bool ?? true
         appearance = Appearance(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .system
-        dryRun = defaults.object(forKey: "dryRun") as? Bool ?? true
+        policy = defaults.data(forKey: "autonomyPolicy").flatMap { try? JSONDecoder().decode(AutonomyPolicy.self, from: $0) }
+            ?? .assisted
     }
 
     var isServerURLValid: Bool { URL(string: serverURL)?.scheme?.hasPrefix("http") == true }

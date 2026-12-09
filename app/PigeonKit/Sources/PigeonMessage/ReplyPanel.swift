@@ -1,7 +1,8 @@
 import SwiftUI
 import PigeonCore
 
-/// Inspector content: the per-mail Reply Assistant. Saves Gmail drafts only, never sends.
+/// Inspector content, always available: the general assistant (summary, trash, what to delete or answer,
+/// with action cards) or the Reply Assistant of the selected mail, whose draft shows under the mail.
 public struct ReplyPanel: View {
     let model: AppModel
 
@@ -11,23 +12,27 @@ public struct ReplyPanel: View {
         VStack(spacing: 0) {
             header
             Divider()
-            if let mailID = model.selectedMailID {
+            if model.chatScope == .mail, let mailID = model.selectedMailID {
                 ReplyConversation(model: model, mailID: mailID)
             } else {
-                ContentUnavailableView("Aucun message sélectionné", systemImage: "envelope")
-                    .frame(maxHeight: .infinity)
+                GeneralConversation(model: model)
             }
+            ChatBar(model: model)
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Assistant de réponse").font(.system(size: 13, weight: .semibold))
-                if let subject = model.selectedMail?.subject {
-                    Text(subject).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                }
+        HStack(alignment: .center, spacing: 8) {
+            Picker("Sujet", selection: scope) {
+                Text("Général").tag(AppModel.ChatScope.general)
+                Text("Ce mail").tag(AppModel.ChatScope.mail)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            if model.chatScope == .mail, let subject = model.selectedMail?.subject {
+                Text(subject).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             Button {
@@ -44,12 +49,17 @@ public struct ReplyPanel: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }
+
+    /// "Ce mail" only makes sense with a selection.
+    private var scope: Binding<AppModel.ChatScope> {
+        Binding(get: { model.selectedMailID == nil ? .general : model.chatScope },
+                set: { model.chatScope = model.selectedMailID == nil ? .general : $0 })
+    }
 }
 
 private struct ReplyConversation: View {
     let model: AppModel
     let mailID: String
-    @State private var input = ""
 
     private var turns: [ChatTurn] { model.chat[mailID] ?? [] }
 
@@ -70,30 +80,22 @@ private struct ReplyConversation: View {
                     .padding(14)
                 }
                 .onChange(of: turns.last?.text) { proxy.scrollTo("bottom", anchor: .bottom) }
-                .onChange(of: model.drafts[mailID] != nil) { proxy.scrollTo("bottom", anchor: .bottom) }
-            }
-            if model.drafts[mailID] != nil {
-                Divider()
-                DraftSection(model: model, mailID: mailID)
             }
             if let error = model.lastError {
                 ErrorBanner(message: error) { model.lastError = nil }
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
-            Composer(text: $input, isBusy: model.isChatting) { send($0) }
-                .padding(12)
         }
     }
 
     private func send(_ raw: String) {
         guard !model.isChatting, let text = MessageFormatting.sendableText(raw) else { return }
-        if raw == input { input = "" }
         Task { await model.sendChat(text, mailID: mailID) }
     }
 }
 
-private struct TurnView: View {
+struct TurnView: View {
     let turn: ChatTurn
 
     var body: some View {
@@ -150,9 +152,12 @@ private struct SuggestionChips: View {
     }
 }
 
-private struct DraftSection: View {
+/// Reply being written, shown under the original mail in the message column (Mail-style inline reply).
+struct DraftSection: View {
     let model: AppModel
     let mailID: String
+
+    private var canSend: Bool { MessageFormatting.sendableText(model.drafts[mailID] ?? "") != nil }
 
     private var draft: Binding<String> {
         Binding(get: { model.drafts[mailID] ?? "" }, set: { model.drafts[mailID] = $0 })
@@ -160,28 +165,64 @@ private struct DraftSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Brouillon").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            HStack(spacing: 6) {
+                Image(systemName: "arrowshape.turn.up.left").foregroundStyle(.secondary)
+                Text(model.selectedMail.map { "Réponse à \($0.displaySender)" } ?? "Réponse")
+                    .font(.system(size: 12, weight: .semibold))
+                Text("· proposée par Pigeon").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
             TextEditor(text: draft)
+                .disabled(model.pendingSends[mailID] != nil || model.sentMessageID[mailID] != nil)
                 .font(.system(size: 12.5))
                 .scrollContentBackground(.hidden)
                 .padding(6)
-                .frame(minHeight: 120, maxHeight: 220)
+                .frame(height: 200)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.4), lineWidth: 0.75))
-            HStack(spacing: 10) {
-                if model.savedDraftID[mailID] != nil {
-                    Label("Brouillon enregistré", systemImage: "checkmark")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+            if let sendAt = model.pendingSends[mailID] {
+                // Mail-style undo window.
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text("Envoi dans \(max(0, Int(sendAt.timeIntervalSince(context.date).rounded(.up)))) s…")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Annuler l'envoi") { model.cancelSend(mailID: mailID) }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.small)
+                            .keyboardShortcut("z", modifiers: .command)
+                    }
                 }
-                Spacer()
-                Button("Enregistrer le brouillon dans Gmail") {
-                    Task { await model.saveDraft(mailID: mailID) }
+            } else if model.sentMessageID[mailID] != nil {
+                Label("Réponse envoyée", systemImage: "checkmark")
+                    .font(.system(size: 12, weight: .medium))
+            } else {
+                HStack(spacing: 10) {
+                    if model.savedDraftID[mailID] != nil {
+                        Label("Brouillon enregistré", systemImage: "checkmark")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Enregistrer en brouillon") {
+                        Task { await model.saveDraft(mailID: mailID) }
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .disabled(!canSend)
+                    Button {
+                        model.send(mailID: mailID)
+                    } label: {
+                        Label("Envoyer", systemImage: "paperplane")
+                    }
+                    .buttonStyle(InvertedButtonStyle())
+                    .font(.system(size: 12, weight: .medium))
+                    .keyboardShortcut(.return, modifiers: [.command, .shift])
+                    .help("Envoyer la réponse (⇧⌘↩). Vous aurez 5 s pour annuler.")
+                    .disabled(!canSend)
                 }
-                .buttonStyle(InvertedButtonStyle())
-                .font(.system(size: 12, weight: .medium))
-                .disabled(MessageFormatting.sendableText(model.drafts[mailID] ?? "") == nil)
             }
         }
-        .padding(12)
     }
 }
 
@@ -205,8 +246,48 @@ private struct ErrorBanner: View {
     }
 }
 
-private struct Composer: View {
+/// Composer at the bottom of the Reply Assistant panel, like Claude desktop's.
+/// It talks to the Reply Assistant of the selected mail.
+public struct ChatBar: View {
+    let model: AppModel
+    @State private var input = ""
+    @FocusState private var focused: Bool
+
+    public init(model: AppModel) { self.model = model }
+
+    private var onMail: Bool { model.chatScope == .mail && model.selectedMailID != nil }
+
+    private var placeholder: String {
+        onMail ? "Demandez à Pigeon à propos de ce mail…" : "Demandez à Pigeon…"
+    }
+
+    public var body: some View {
+        Composer(text: $input, placeholder: placeholder, isBusy: model.isChatting) { raw in
+            guard let text = MessageFormatting.sendableText(raw) else { return }
+            input = ""
+            if onMail, let mailID = model.selectedMailID {
+                Task { await model.sendChat(text, mailID: mailID) }
+            } else {
+                Task { await model.ask(text) }
+            }
+        }
+        .focused($focused)
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+        .background {
+            // ⌘L focuses the bar from anywhere.
+            Button("") { focused = true }.keyboardShortcut("l").hidden()
+        }
+    }
+}
+
+struct Composer: View {
     @Binding var text: String
+    var placeholder = "Demandez à Pigeon…"
     let isBusy: Bool
     let send: (String) -> Void
 
@@ -214,7 +295,7 @@ private struct Composer: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Demandez à Pigeon…", text: $text, axis: .vertical)
+            TextField(placeholder, text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
                 .lineLimit(1...6)

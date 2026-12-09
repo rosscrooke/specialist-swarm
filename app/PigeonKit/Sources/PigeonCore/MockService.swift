@@ -91,6 +91,57 @@ public actor MockService: PigeonService {
 
     public func saveDraft(mailID: String, body: String) async throws -> String { "draft-\(mailID)" }
 
+    /// Keyword-based stand-in for the server's general assistant, answering from the fixture.
+    public nonisolated func ask(_ message: String, mailID: String?) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            Task {
+                let text = await self.answer(message)
+                for word in text.split(separator: " ", omittingEmptySubsequences: false) {
+                    continuation.yield(word + " ")
+                    try? await Task.sleep(for: .milliseconds(8))
+                }
+                continuation.finish()
+            }
+        }
+    }
+
+    func answer(_ message: String) -> String {
+        let q = message.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        let all = sorted(mailsByID.values)
+        func line(_ m: Mail) -> String { "- **\(m.displaySender)** — \(m.subject)" }
+        if q.contains("corbeille") || q.contains("supprime") && !q.contains("a supprimer") {
+            let trashed = log.filter { $0.action == "trash" }.compactMap { $0.mailID.flatMap { mailsByID[$0] } }
+            let pendingDeletes = pendingApprovals.filter { $0.kind == .delete }
+            var text = trashed.isEmpty ? "La corbeille ne contient aucun mail supprimé par Pigeon aujourd'hui."
+                                       : "Dans la corbeille (récupérables 30 jours) :\n" + trashed.map(line).joined(separator: "\n")
+            if !pendingDeletes.isEmpty { text += "\n\n\(pendingDeletes.count) suppression(s) attendent votre accord." }
+            return text + "\n\n" + AssistantCards(mailIDs: trashed.map(\.id), approvalIDs: pendingDeletes.map(\.id)).rendered()
+        }
+        if q.contains("supprimer") || q.contains("spam") || q.contains("pub") || q.contains("approuv") {
+            let ads = all.filter { $0.decision?.category == .ad }
+            return "\(pendingApprovals.count) décision(s) attendent votre accord, et \(ads.count) publicités ont été repérées :\n"
+                + ads.map(line).joined(separator: "\n")
+                + "\n\n" + AssistantCards(mailIDs: [], approvalIDs: pendingApprovals.map(\.id)).rendered()
+        }
+        if q.contains("repond") || q.contains("reponse") {
+            let toAnswer = all.filter { $0.decision?.needsReply == true }
+            return "\(toAnswer.count) mails attendent une réponse :\n" + toAnswer.map(line).joined(separator: "\n")
+                + "\n\nJe peux préparer un brouillon pour chacun."
+                + "\n\n" + AssistantCards(mailIDs: toAnswer.map(\.id)).rendered()
+        }
+        if q.contains("resume") || q.contains("bilan") || q.contains("journee") || q.contains("aujourd") {
+            let flagged = all.filter { $0.decision?.flagToday == true }
+            return MockService.digestText + "\n\n" + AssistantCards(mailIDs: flagged.map(\.id)).rendered()
+        }
+        return "Je peux vous faire un résumé, lister la corbeille, ce qu'il faut supprimer ou ce qui attend une réponse. "
+            + "Essayez « Qu'est-ce qui attend une réponse ? »."
+    }
+
+    public func sendReply(mailID: String, body: String) async throws -> String {
+        log.insert(ActionRecord(id: log.count + 1, mailID: mailID, action: "send_reply", status: .ok, createdAt: .now), at: 0)
+        return "msg-\(mailID)"
+    }
+
     private func sorted(_ mails: some Sequence<Mail>) -> [Mail] {
         mails.sorted { ($0.decision?.priority ?? -1) > ($1.decision?.priority ?? -1) }
     }

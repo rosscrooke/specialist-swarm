@@ -52,14 +52,37 @@ public final class PigeonHTTPService: PigeonService {
                        decode: Wire.decodeDraftID)
     }
 
+    /// `POST /mails/{id}/send`. A server without the route answers 404 "Not Found" or 405:
+    /// reported as "not available yet" rather than "mail not found".
+    public func sendReply(mailID: String, body: String) async throws -> String {
+        do {
+            return try await send(requests.sendReply(mailID: mailID, body: body), endpoint: "POST /mails/{id}/send",
+                                  decode: Wire.decodeMessageID)
+        } catch let error as PigeonHTTPError {
+            if case let .status(code, detail) = error, code == 405 || (code == 404 && detail == "Not Found") {
+                throw PigeonHTTPError.status(code: code, detail: HTTPConstants.sendUnavailable)
+            }
+            throw error
+        }
+    }
+
     /// Streams the `text/plain` body chunk by chunk as the server flushes it. Uses a task delegate
     /// rather than `bytes(for:)`, whose byte-by-byte iteration hides chunk boundaries.
     /// Cancelling the consumer (stream termination) cancels the request.
     public func chat(mailID: String, message: String) -> AsyncThrowingStream<String, Error> {
+        stream { try $0.chat(mailID: mailID, message: message) }
+    }
+
+    /// `POST /chat` `{message, mail_id}`: general assistant (not in the V0 plan, see app/CONTRACT.md).
+    public func ask(_ message: String, mailID: String?) -> AsyncThrowingStream<String, Error> {
+        stream { try $0.ask(message, mailID: mailID) }
+    }
+
+    private func stream(_ build: @escaping @Sendable (RequestBuilder) throws -> URLRequest) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let request: URLRequest
             do {
-                request = try requests.chat(mailID: mailID, message: message)
+                request = try build(requests)
             } catch {
                 continuation.finish(throwing: error)
                 return

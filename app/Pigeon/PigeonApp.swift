@@ -15,7 +15,7 @@ struct PigeonApp: App {
                 .preferredColorScheme(settings.appearance.colorScheme)
                 .tint(.primary) // monochrome: black in light mode, white in dark mode
         }
-        .defaultSize(width: 1280, height: 800)
+        .defaultSize(width: 1440, height: 860)
 
         Settings {
             SettingsView(settings: settings)
@@ -30,7 +30,7 @@ struct RootView: View {
 
     init(settings: AppSettings) {
         self.settings = settings
-        _model = State(initialValue: AppModel(service: settings.makeService()))
+        _model = State(initialValue: AppModel(service: settings.makeService(), policy: settings.policy))
     }
 
     var body: some View {
@@ -51,13 +51,29 @@ struct RootView: View {
                 }
         } content: {
             MailboxContent(model: model)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 400)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 340)
         } detail: {
             MessageView(model: model)
+                .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
                 .inspector(isPresented: $model.isReplyPanelOpen) {
                     ReplyPanel(model: model)
-                        .inspectorColumnWidth(min: 300, ideal: 380, max: 560)
+                        .inspectorColumnWidth(min: 300, ideal: 340, max: 520)
                 }
+        }
+        .onChange(of: settings.policy) { model.policy = settings.policy }
+        .task {
+            // Act on what is already pending as soon as the app opens.
+            await model.autopilot()
+            await model.reload()
+        }
+        .task(id: settings.policy.autoRun) {
+            // Periodic triage while the app is open.
+            guard let interval = settings.policy.autoRun.seconds else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(interval))
+                if Task.isCancelled { break }
+                await model.runTriage(dryRun: settings.dryRun)
+            }
         }
         .toolbar {
             ToolbarItemGroup {
@@ -83,9 +99,10 @@ struct RootView: View {
                 Button {
                     model.isReplyPanelOpen.toggle()
                 } label: {
-                    Label("Assistant de réponse", systemImage: "sidebar.right")
+                    Label("Pigeon", systemImage: "sidebar.right")
                 }
-                .disabled(model.selectedMailID == nil)
+                .keyboardShortcut("j")
+                .help("Parler à Pigeon (⌘J)")
             }
         }
     }

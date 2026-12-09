@@ -15,6 +15,8 @@ Le jeton Gmail et la clé Anthropic restent sur le serveur, jamais dans l'app.
 | Bouton « Trier » | `POST /runs` `{dry_run}` → `RunSummary` |
 | Assistant de réponse | `POST /mails/{id}/chat` `{message}` → texte en flux (`text/plain`) ; le brouillon est entre `<draft>…</draft>` |
 | Enregistrer le brouillon | `POST /mails/{id}/draft` `{body}` → `{draft_id}` (jamais d'envoi) |
+| Assistant général (panneau de droite, mode « Général ») | `POST /chat` `{message, mail_id: null}` → texte en flux : **à ajouter côté back** (hors plan V0) |
+| Envoyer la réponse | `POST /mails/{id}/send` `{body}` → `{message_id}` : **à ajouter côté back** (hors plan V0) |
 
 Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Category`, `Decision`, `MailItem`, `Approval`, `RunSummary`.
 
@@ -27,3 +29,38 @@ Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Cate
 - Une `category` inconnue est lue comme `other`. `run_id` peut être une chaîne ou un entier.
 - Pas d'authentification ni de préfixe `/api`.
 - Approbation par lots : pas d'endpoint groupé, l'app envoie un `POST /approvals/{id}` par décision, en parallèle. Un `POST /approvals/batch` `{ids, approve}` serait plus rapide.
+
+## Autonomie (pilote automatique côté app)
+
+L'app approuve seule les décisions en attente qui respectent les règles de Réglages → Autonomie : seuil de confiance (90 % par défaut pour les suppressions), catégories protégées, priorité protégée. Pour une décision, la confiance retenue est la plus basse des deux : `triage_ad_confidence` ou `verifier_ad_confidence`.
+Limite : l'app doit être ouverte. Il faudrait que le serveur applique ces règles lui-même après chaque `pigeon run`, par exemple avec un `auto_delete_threshold` dans `Settings` et une route `GET/PUT /policy` pour que l'app les modifie.
+
+## Envoi des réponses (demande produit, hors plan V0)
+
+Le plan V0 prévoit « brouillons seulement, jamais d'envoi ». Le produit veut pouvoir envoyer. L'app appelle donc :
+
+`POST /mails/{id}/send` avec `{"body": "…"}` → `{"message_id": "…"}`
+
+Comportement attendu :
+- La réponse part dans le fil du mail (`In-Reply-To`, `References`, `threadId`), comme `create_draft`.
+- Envoi par `users.messages.send`, couvert par le scope `gmail.compose` déjà demandé.
+- `404` avec `detail` = mail inconnu, `502` si Gmail échoue. Une entrée `send_reply` est ajoutée dans `action_log`.
+
+L'app laisse 5 s pour annuler l'envoi avant d'appeler la route. Tant que la route n'existe pas, l'app affiche « L'envoi n'est pas encore disponible sur le serveur Pigeon ».
+
+## Assistant général (demande produit, hors plan V0)
+
+Le panneau de droite est toujours ouvert. En mode « Général », on y pose des questions sur toute la boîte : résumé, corbeille, ce qu'on peut supprimer, ce qui attend une réponse. On agit aussi depuis la réponse.
+
+`POST /chat` avec `{"message": "…", "mail_id": null}` → `text/plain` en flux, comme `/mails/{id}/chat`.
+
+- Côté serveur : un agent qui a accès en lecture au store (mails, décisions, approbations, `action_log`). Il ne fait aucune action lui-même.
+- La réponse peut se terminer par un bloc qui affiche des cartes d'action dans l'app :
+
+````
+```pigeon-ui
+{"mail_ids": ["m1", "m2"], "approval_ids": [3]}
+```
+````
+
+- L'app affiche le bloc sous forme de cartes et ne montre jamais le JSON. Les actions passent par les routes existantes : `POST /approvals/{id}`, et pour répondre, `/mails/{id}/chat` puis `/send` ou `/draft`.

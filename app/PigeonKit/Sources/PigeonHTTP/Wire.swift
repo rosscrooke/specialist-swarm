@@ -33,6 +33,7 @@ enum Wire {
         try decoder().decode(RunSummaryDTO.self, from: data).model
     }
     static func decodeDraftID(_ data: Data) throws -> String { try decoder().decode(DraftOut.self, from: data).draftID }
+    static func decodeMessageID(_ data: Data) throws -> String { try decoder().decode(SentOut.self, from: data).messageID }
 
     static func encode<T: Encodable>(_ body: T) throws -> Data { try JSONEncoder().encode(body) }
 }
@@ -45,9 +46,24 @@ struct RunIn: Encodable {
     enum CodingKeys: String, CodingKey { case dryRun = "dry_run" }
 }
 struct ChatIn: Encodable { let message: String }
+struct AskIn: Encodable {
+    let message: String
+    let mailID: String?
+    enum CodingKeys: String, CodingKey { case message, mailID = "mail_id" }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(message, forKey: .message)
+        try c.encode(mailID, forKey: .mailID) // explicit null when general
+    }
+}
 struct DraftIn: Encodable { let body: String }
 
 // MARK: - Response DTOs
+
+struct SentOut: Decodable {
+    let messageID: String
+    enum CodingKeys: String, CodingKey { case messageID = "message_id" }
+}
 
 struct DraftOut: Decodable {
     let draftID: String
