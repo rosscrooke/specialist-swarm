@@ -10,7 +10,7 @@ public struct MessageView: View {
     public var body: some View {
         Group {
             if let mail = model.selectedMail {
-                MessageContent(mail: mail)
+                MessageContent(model: model, mail: mail)
             } else if model.selectedMailID != nil {
                 ProgressView().controlSize(.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -24,9 +24,11 @@ public struct MessageView: View {
 }
 
 private struct MessageContent: View {
+    let model: AppModel
     let mail: Mail
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 MessageHeader(mail: mail)
@@ -43,12 +45,21 @@ private struct MessageContent: View {
                         .lineSpacing(5)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if model.drafts[mail.id] != nil {
+                        Divider()
+                        DraftSection(model: model, mailID: mail.id)
+                            .id("draft")
+                    }
                 }
                 .frame(maxWidth: 680, alignment: .leading)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 20)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onChange(of: model.drafts[mail.id] != nil) { _, hasDraft in
+            if hasDraft { withAnimation { proxy.scrollTo("draft", anchor: .bottom) } }
+        }
         }
     }
 }

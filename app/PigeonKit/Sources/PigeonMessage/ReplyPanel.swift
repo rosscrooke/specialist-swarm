@@ -1,7 +1,7 @@
 import SwiftUI
 import PigeonCore
 
-/// Inspector content: the per-mail Reply Assistant. Sends the reply (with an undo window) or saves it as a Gmail draft.
+/// Inspector content: the per-mail Reply Assistant conversation. The draft it proposes shows under the mail (DraftSection).
 public struct ReplyPanel: View {
     let model: AppModel
 
@@ -69,11 +69,6 @@ private struct ReplyConversation: View {
                     .padding(14)
                 }
                 .onChange(of: turns.last?.text) { proxy.scrollTo("bottom", anchor: .bottom) }
-                .onChange(of: model.drafts[mailID] != nil) { proxy.scrollTo("bottom", anchor: .bottom) }
-            }
-            if model.drafts[mailID] != nil {
-                Divider()
-                DraftSection(model: model, mailID: mailID)
             }
             if let error = model.lastError {
                 ErrorBanner(message: error) { model.lastError = nil }
@@ -146,7 +141,8 @@ private struct SuggestionChips: View {
     }
 }
 
-private struct DraftSection: View {
+/// Reply being written, shown under the original mail in the message column (Mail-style inline reply).
+struct DraftSection: View {
     let model: AppModel
     let mailID: String
 
@@ -158,13 +154,18 @@ private struct DraftSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Brouillon").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            HStack(spacing: 6) {
+                Image(systemName: "arrowshape.turn.up.left").foregroundStyle(.secondary)
+                Text(model.selectedMail.map { "Réponse à \($0.displaySender)" } ?? "Réponse")
+                    .font(.system(size: 12, weight: .semibold))
+                Text("· proposée par Pigeon").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
             TextEditor(text: draft)
                 .disabled(model.pendingSends[mailID] != nil || model.sentMessageID[mailID] != nil)
                 .font(.system(size: 12.5))
                 .scrollContentBackground(.hidden)
                 .padding(6)
-                .frame(minHeight: 120, maxHeight: 220)
+                .frame(height: 200)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.4), lineWidth: 0.75))
             if let sendAt = model.pendingSends[mailID] {
                 // Mail-style undo window.
@@ -211,7 +212,6 @@ private struct DraftSection: View {
                 }
             }
         }
-        .padding(12)
     }
 }
 
