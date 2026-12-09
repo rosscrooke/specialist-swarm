@@ -1,10 +1,8 @@
 import SwiftUI
 import PigeonCore
-import PigeonAPI
-import PigeonSidebar
-import PigeonChat
-import PigeonSummary
-import PigeonInspector
+import PigeonHTTP
+import PigeonMailboxes
+import PigeonMessage
 
 @main
 struct PigeonApp: App {
@@ -13,11 +11,11 @@ struct PigeonApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(settings: settings)
-                .id(settings.revision) // rebuild the model when credentials change
+                .id(settings.revision) // rebuild the model when the server settings change
                 .preferredColorScheme(settings.appearance.colorScheme)
                 .tint(.primary) // monochrome: black in light mode, white in dark mode
         }
-        .defaultSize(width: 1200, height: 780)
+        .defaultSize(width: 1280, height: 800)
 
         Settings {
             SettingsView(settings: settings)
@@ -25,54 +23,68 @@ struct PigeonApp: App {
     }
 }
 
+/// Apple Mail layout: mailboxes | list | message, with the Reply Assistant as a right-hand inspector.
 struct RootView: View {
     let settings: AppSettings
     @State private var model: AppModel
 
     init(settings: AppSettings) {
         self.settings = settings
-        let model = AppModel(backend: settings.makeBackend())
-        if !settings.isConfigured {
-            // Demo mode: fill the summary tiles with the mock triage.
-            model.lastTriage = TriageParser.mailItems(in: MockBackend.sampleReply)
-        }
-        _model = State(initialValue: model)
+        _model = State(initialValue: AppModel(service: settings.makeService()))
     }
 
     var body: some View {
         NavigationSplitView {
-            SidebarView(model: model)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260)
+            MailboxSidebar(model: model)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+        } content: {
+            MailboxContent(model: model)
+                .navigationSplitViewColumnWidth(min: 320, ideal: 400)
         } detail: {
-            Group {
-                if model.selectedConversationID == nil {
-                    SummaryView(model: model)
-                } else {
-                    ChatView(model: model)
+            MessageView(model: model)
+                .inspector(isPresented: $model.isReplyPanelOpen) {
+                    ReplyPanel(model: model)
+                        .inspectorColumnWidth(min: 300, ideal: 380, max: 560)
                 }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if settings.useMockData {
+                Text("Données fictives : connectez le serveur Pigeon dans Réglages (⌘,).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(6)
+                    .frame(maxWidth: .infinity)
+                    .background(.background)
+                    .overlay(alignment: .bottom) { Divider() }
             }
-            .safeAreaInset(edge: .top) {
-                if !settings.isConfigured {
-                    Text("Mode démo : renseignez la clé API et le coordinateur dans Réglages (⌘,).")
-                        .font(.callout)
-                        .padding(8)
-                        .frame(maxWidth: .infinity)
-                        .background(.primary.opacity(0.06))
-                }
-            }
-            .inspector(isPresented: $model.isInspectorOpen) {
-                InspectorView(model: model)
-                    .inspectorColumnWidth(min: 320, ideal: 420, max: 640)
-            }
-            .toolbar {
-                ToolbarItem {
-                    Button {
-                        model.isInspectorOpen.toggle()
-                    } label: {
-                        Label("Visualiseur", systemImage: "sidebar.right")
+        }
+        .toolbar {
+            ToolbarItemGroup {
+                Button {
+                    Task { await model.runTriage(dryRun: settings.dryRun) }
+                } label: {
+                    if model.isRunning {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label(settings.dryRun ? "Trier (à blanc)" : "Trier", systemImage: "wand.and.stars")
                     }
-                    .keyboardShortcut("i", modifiers: [.command, .option])
                 }
+                .disabled(model.isRunning)
+                .help(settings.dryRun ? "Lancer un tri sans toucher à Gmail" : "Lancer un tri et appliquer les actions dans Gmail")
+
+                Button {
+                    Task { await model.reload() }
+                } label: {
+                    Label("Actualiser", systemImage: "arrow.clockwise")
+                }
+                .keyboardShortcut("r")
+
+                Button {
+                    model.isReplyPanelOpen.toggle()
+                } label: {
+                    Label("Assistant de réponse", systemImage: "sidebar.right")
+                }
+                .disabled(model.selectedMailID == nil)
             }
         }
     }

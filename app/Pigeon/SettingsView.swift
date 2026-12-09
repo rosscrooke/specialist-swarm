@@ -6,53 +6,40 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("Général", systemImage: "gearshape") {
-                GeneralSettings(settings: settings)
+                Form {
+                    Picker("Apparence", selection: $settings.appearance) {
+                        ForEach(Appearance.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Tri à blanc (ne modifie pas Gmail)", isOn: $settings.dryRun)
+                }
+                .formStyle(.grouped)
+                .padding()
             }
-            Tab("Connexion", systemImage: "network") {
-                ConnectionSettings(settings: settings)
+            Tab("Serveur", systemImage: "server.rack") {
+                Form {
+                    Section {
+                        Toggle("Utiliser des données fictives", isOn: $settings.useMockData)
+                        TextField("Adresse du serveur", text: $settings.serverURL, prompt: Text(AppSettings.defaultServerURL))
+                            .disabled(settings.useMockData)
+                    } footer: {
+                        Text("Lancez le serveur avec `uv run pigeon serve`. Le jeton Gmail et la clé Anthropic restent sur le serveur.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Enregistrer") { settings.save() }
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(!settings.useMockData && !settings.isServerURLValid)
+                    }
+                }
+                .formStyle(.grouped)
+                .padding()
             }
         }
         .frame(width: 500)
         .preferredColorScheme(settings.appearance.colorScheme)
-    }
-}
-
-private struct GeneralSettings: View {
-    @Bindable var settings: AppSettings
-
-    var body: some View {
-        Form {
-            Picker("Apparence", selection: $settings.appearance) {
-                ForEach(Appearance.allCases) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
-        }
-        .formStyle(.grouped)
-        .padding()
-    }
-}
-
-private struct ConnectionSettings: View {
-    @Bindable var settings: AppSettings
-
-    var body: some View {
-        Form {
-            Section("Claude Managed Agents") {
-                SecureField("Clé API", text: $settings.apiKey)
-                TextField("ID du coordinateur (.coordinator_id)", text: $settings.coordinatorID)
-                TextField("ID de l'environnement (.environment_id)", text: $settings.environmentID)
-            }
-            Text("Sans ces trois valeurs, l'app tourne en mode démo avec des données fictives.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button("Enregistrer") { settings.save() }
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
-        .formStyle(.grouped)
-        .padding()
     }
 }
 

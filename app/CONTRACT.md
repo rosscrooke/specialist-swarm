@@ -1,40 +1,28 @@
-# Contrat front ↔ back (provisoire, avant le BFF)
+# Contrat front ↔ back
 
-L'app macOS parle directement à l'API Claude Managed Agents, comme `run_deal_desk.py` :
+L'app macOS parle au serveur FastAPI de l'équipe back (`uv run pigeon serve`, par défaut `http://127.0.0.1:8000`).
+Source : plan V0 du back (branche `v0-swarm-design`, `docs/superpowers/plans/2026-12-09-pigeon-v0.md`, tâches 2, 8, 9 et 10).
+Le jeton Gmail et la clé Anthropic restent sur le serveur, jamais dans l'app.
 
-| Besoin de l'app | Appel |
+| Écran de l'app | Endpoint |
 |---|---|
-| Liste des discussions (colonne gauche) | sessions du coordinateur |
-| Nouvelle discussion | création de session (`agent` = coordinateur, `environment_id`) |
-| Historique | événements passés de la session |
-| Message + réponse en direct | flux SSE ouvert, puis envoi d'un `user.message` ; fin sur `session.status_idle` |
+| Résumé du jour | `GET /digest/today` → `{run_id, finished_at, digest, flagged: [MailOut]}` (404 = aucun tri) |
+| Importants / Catégories | `GET /mails?flagged=&category=` → `[MailOut]` |
+| À répondre | `GET /mails` filtré côté app sur `decision.needs_reply` |
+| Message | `GET /mails/{id}` → `MailDetailOut` (avec `body`) |
+| À approuver | `GET /approvals`, `POST /approvals/{id}` `{approve}` |
+| Journal | `GET /actions?limit=` |
+| Bouton « Trier » | `POST /runs` `{dry_run}` → `RunSummary` |
+| Assistant de réponse | `POST /mails/{id}/chat` `{message}` → texte en flux (`text/plain`) ; le brouillon est entre `<draft>…</draft>` |
+| Enregistrer le brouillon | `POST /mails/{id}/draft` `{body}` → `{draft_id}` (jamais d'envoi) |
 
-Réglages côté app : clé API, ID du coordinateur (`.coordinator_id`), ID d'environnement (`.environment_id`).
+Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Category`, `Decision`, `MailItem`, `Approval`, `RunSummary`.
 
-## Ce que l'app attend du coordinateur
+## Points que le plan ne fixe pas (hypothèses de l'app, à confirmer par le back)
 
-Quand une réponse contient un tri de mails, le coordinateur ajoute un bloc de code `pigeon-triage` contenant un tableau JSON. L'app l'affiche sous forme de carte dans le chat et dans le visualiseur de droite.
-
-````
-```pigeon-triage
-[
-  {
-    "id": "m1",
-    "from": "alice@client.com",
-    "subject": "Devis Q1",
-    "receivedAt": "2026-12-09T08:12:00Z",
-    "snippet": "…",
-    "action": "reply",
-    "priority": 3,
-    "reason": "Le client attend une réponse avant vendredi",
-    "draftReply": "Bonjour Alice, …"
-  }
-]
-```
-````
-
-- `action` : `reply` (à répondre) · `review` (à relire par un humain) · `archive` · `delete` (spam/bruit) · `other`
-- `priority` : `0` basse · `1` normale · `2` haute · `3` urgente
-- Champs optionnels : `receivedAt` (ISO 8601), `snippet`, `reason`, `draftReply`
-
-Les actions du visualiseur (« Envoyer la réponse », « Supprimer », …) sont envoyées au coordinateur comme messages en langage naturel qui citent l'`id` du mail.
+- `MailOut` = champs de `MailItem` sans `body`, plus `decision` (objet `Decision` ou `null`).
+- `GET /actions` : champs de `ActionRecord` non définis. L'app lit `id`, `mail_id`, `action`, `status`, `detail`, et la date dans `created_at`, `at` ou `timestamp`.
+- Dates pydantic en ISO 8601. Une date sans fuseau est lue en UTC.
+- Il n'y a pas de filtre `needs_reply` côté serveur : l'app filtre elle-même.
+- Une `category` inconnue est lue comme `other`. `run_id` peut être une chaîne ou un entier.
+- Pas d'authentification ni de préfixe `/api`.
