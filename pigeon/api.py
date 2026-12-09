@@ -254,7 +254,8 @@ def build_deps(settings: Settings) -> Deps:
             service = get_service(settings)
             resolved = settings
             if not settings.user_email:
-                profile = service.users().getProfile(userId="me").execute()
+                with gmail_lock:
+                    profile = service.users().getProfile(userId="me").execute()
                 resolved = Settings(**{**settings.__dict__, "user_email": profile["emailAddress"]})
             return service, resolved
 
