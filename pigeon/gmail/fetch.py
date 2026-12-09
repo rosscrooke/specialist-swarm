@@ -12,6 +12,8 @@ from typing import ClassVar
 from pigeon.store import Store
 from pigeon.swarm.schema import MailItem, Signals, UnsubscribeInfo
 
+_SAFE_ADDR = re.compile(r'^[^\s<>"()]+@[^\s<>"()]+$')
+
 
 def normalize_addr(value: str) -> tuple[str, str]:
     name, addr = parseaddr(value or "")
@@ -155,9 +157,10 @@ class GmailFetcher:
 
     def has_sent_to(self, addr: str) -> bool:
         addr = addr.lower()
-        cached = self.store.get_sent_cache(addr)
-        if cached is not None:
-            return cached
+        if not _SAFE_ADDR.match(addr):
+            return True  # fail-safe: blocks auto-unsubscribe, no query built from junk
+        if self.store.get_sent_cache(addr):
+            return True
         resp = (
             self.service.users()
             .messages()
@@ -165,7 +168,8 @@ class GmailFetcher:
             .execute()
         )
         has_sent = bool(resp.get("messages"))
-        self.store.set_sent_cache(addr, has_sent)
+        if has_sent:  # never cache False: the user may write to this sender later
+            self.store.set_sent_cache(addr, True)
         return has_sent
 
     def _thread_started_by_user(self, thread_id: str) -> bool:

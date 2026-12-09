@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from pigeon.gmail.fetch import (
     GmailFetcher,
     html_to_text,
@@ -124,12 +126,32 @@ def test_has_sent_to_uses_cache(tmp_path):
     assert svc.calls == 1
 
 
-def test_has_sent_to_false_cached(tmp_path):
+def test_has_sent_to_does_not_cache_false(tmp_path):
     svc = FakeGmail()
+    store = Store(tmp_path / "t.db")
+    f = GmailFetcher(svc, store, "me@x.com", 2000)
+    assert f.has_sent_to("a@x.com") is False
+    assert f.has_sent_to("a@x.com") is False
+    assert svc.calls == 2
+    assert store.get_sent_cache("a@x.com") is None
+
+
+def test_has_sent_to_caches_true(tmp_path):
+    svc = FakeGmail({"messages": [{"id": "s1"}]})
     f = GmailFetcher(svc, Store(tmp_path / "t.db"), "me@x.com", 2000)
-    assert f.has_sent_to("a@x.com") is False
-    assert f.has_sent_to("a@x.com") is False
+    assert f.has_sent_to("a@x.com") is True
+    assert f.has_sent_to("a@x.com") is True
     assert svc.calls == 1
+
+
+@pytest.mark.parametrize("addr", ["a@b.com OR x", "", "x y@z.com"])
+def test_has_sent_to_rejects_unsafe_addr(tmp_path, addr):
+    svc = FakeGmail()
+    store = Store(tmp_path / "t.db")
+    f = GmailFetcher(svc, store, "me@x.com", 2000)
+    assert f.has_sent_to(addr) is True
+    assert svc.calls == 0
+    assert store.get_sent_cache(addr.lower()) is None
 
 
 class FullFake:

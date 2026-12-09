@@ -165,8 +165,14 @@ class Store:
             "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(mail_id) DO UPDATE SET "
             "run_id=excluded.run_id, category=excluded.category, priority=excluded.priority, "
             "flag_today=excluded.flag_today, data=excluded.data",
-            (d.mail_id, run_id, str(d.category), d.priority, int(d.flag_today),
-             d.model_dump_json()),
+            (
+                d.mail_id,
+                run_id,
+                str(d.category),
+                d.priority,
+                int(d.flag_today),
+                d.model_dump_json(),
+            ),
         )
         self.db.commit()
 
@@ -255,7 +261,10 @@ class Store:
 
     # action log
     def log_action(
-        self, mail_id: str, action: str, status: Literal["ok", "failed", "skipped"],
+        self,
+        mail_id: str,
+        action: str,
+        status: Literal["ok", "failed", "skipped"],
         detail: str = "",
     ) -> None:
         self.db.execute(
@@ -268,8 +277,12 @@ class Store:
         rows = self.db.execute("SELECT * FROM action_log ORDER BY id DESC LIMIT ?", (limit,))
         return [
             ActionRecord(
-                id=r["id"], mail_id=r["mail_id"], action=r["action"], status=r["status"],
-                detail=r["detail"], at=_dt(r["at"]),
+                id=r["id"],
+                mail_id=r["mail_id"],
+                action=r["action"],
+                status=r["status"],
+                detail=r["detail"],
+                at=_dt(r["at"]),
             )
             for r in rows
         ]
