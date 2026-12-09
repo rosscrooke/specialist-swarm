@@ -346,3 +346,15 @@ def test_run_lock_released_by_worker(store):
     assert c.post("/runs", json={"dry_run": True}).status_code == 503
     # lock was released by the worker despite the exception: the next run is not a 409
     assert c.post("/runs", json={"dry_run": True}).status_code == 200
+
+
+def test_post_runs_409_when_run_in_progress_elsewhere(store):
+    store.start_run(False)  # a CLI/cron run in another process
+    deps = Deps(
+        store=store, settings=Settings(), actions=lambda: FakeActions(),
+        swarm=lambda: FakeSwarm(), reply=lambda: FakeReply(),
+        fetch_mails=lambda: pytest.fail("must not fetch"),
+    )  # fmt: skip
+    r = TestClient(create_app(deps)).post("/runs", json={"dry_run": True})
+    assert r.status_code == 409
+    assert r.json()["detail"] == "run already in progress"

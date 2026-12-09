@@ -147,7 +147,7 @@ Dry run decides and records but takes no Gmail actions. Response:
 }
 ```
 
-Only one run executes at a time. Errors: `409` a run is already in progress (`"run already in progress"`), `422` missing body or `dry_run`, `503` Gmail or swarm not set up, `500` unexpected failure.
+Only one run executes at a time, including a `pigeon run` started from the CLI or cron in another process (a run still marked running that started under 2 hours ago). Errors: `409` a run is already in progress (`"run already in progress"`), `422` missing body or `dry_run`, `503` Gmail or swarm not set up, `500` unexpected failure.
 
 ### POST /mails/{id}/chat
 

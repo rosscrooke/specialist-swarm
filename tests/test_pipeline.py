@@ -431,3 +431,44 @@ def test_approve_action_exception_marks_failed(store):
     with pytest.raises(RuntimeError):
         resolve_approval(store, Broken(store), aid, True)
     assert store.get_approval(aid).status == "failed"
+
+
+def test_refuses_when_run_in_progress(store):
+    from pigeon.pipeline import RunInProgress
+
+    store.start_run(dry_run=False)  # e.g. a cron run in another process
+    swarm = FakeSwarm()
+    with pytest.raises(RunInProgress):
+        run_pipeline(
+            settings=Settings(),
+            mails=load_mails(),
+            swarm=swarm,
+            store=store,
+            actions=None,
+            dry_run=True,
+        )
+    assert swarm.calls == []
+    assert store.has_running_run()
+
+
+def test_stale_running_run_is_ignored(store):
+    from datetime import UTC, datetime, timedelta
+
+    run = store.start_run(dry_run=False)
+    old = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
+    store.db.execute("UPDATE runs SET started_at=? WHERE id=?", (old, run))
+    assert not store.has_running_run()
+
+
+def test_cli_run_refuses_when_run_in_progress(tmp_path, monkeypatch):
+    from pigeon.cli import main
+
+    db = tmp_path / "cli.db"
+    Store(db).start_run(dry_run=False)
+    monkeypatch.setenv("PIGEON_DB_PATH", str(db))
+    monkeypatch.setattr(
+        "pigeon.cli._service_and_settings", lambda s: pytest.fail("must not touch Gmail")
+    )
+    with pytest.raises(SystemExit) as exc:
+        main(["run"])
+    assert "run already in progress" in str(exc.value.code)

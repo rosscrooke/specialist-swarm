@@ -86,20 +86,26 @@ def _cmd_run(args, settings: Settings) -> None:
 
     from pigeon.gmail.actions import GmailActions
     from pigeon.gmail.fetch import GmailFetcher
+    from pigeon.pipeline import RunInProgress
 
-    service, settings = _service_and_settings(settings)
     store = Store(settings.db_path)
+    if store.has_running_run():  # e.g. a run started from the app's API
+        sys.exit("run already in progress")
+    service, settings = _service_and_settings(settings)
     fetcher = GmailFetcher(service, store, settings.user_email, settings.body_limit)
     mails = fetch_for_run(fetcher, store, settings)
-    with httpx.Client() as http:
-        summary = run_pipeline(
-            settings=settings,
-            mails=mails,
-            swarm=_swarm(settings),
-            store=store,
-            actions=GmailActions(service, store, http),
-            dry_run=args.dry_run,
-        )
+    try:
+        with httpx.Client() as http:
+            summary = run_pipeline(
+                settings=settings,
+                mails=mails,
+                swarm=_swarm(settings),
+                store=store,
+                actions=GmailActions(service, store, http),
+                dry_run=args.dry_run,
+            )
+    except RunInProgress as e:
+        sys.exit(str(e))
     _print_summary(summary)
 
 

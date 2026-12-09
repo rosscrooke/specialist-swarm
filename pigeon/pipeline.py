@@ -20,6 +20,13 @@ INCREMENTAL_MAX = 500
 NO_NEW_MAIL = "No new mail since the last run."
 
 
+class RunInProgress(RuntimeError):
+    """Another run (possibly in another process) is still running."""
+
+    def __init__(self) -> None:
+        super().__init__("run already in progress")
+
+
 @dataclass
 class RunSummary:
     run_id: str
@@ -49,6 +56,8 @@ def run_pipeline(
     actions: GmailActions | None,
     dry_run: bool,
 ) -> RunSummary:
+    if store.has_running_run():
+        raise RunInProgress()
     for m in mails:
         store.upsert_mail(m)
     todo = [m for m in mails if not store.is_decided(m.id)]

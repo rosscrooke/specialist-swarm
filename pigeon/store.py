@@ -4,7 +4,7 @@ import json
 import sqlite3
 import threading
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import wraps
 from pathlib import Path
 from typing import Literal
@@ -178,6 +178,17 @@ class Store:
             (_ts(_now()), status, digest, run_id),
         )
         self.db.commit()
+
+    @_locked
+    def has_running_run(self, max_age_hours: int = 2) -> bool:
+        """A run still 'running' that started within max_age_hours (older ones are stale)."""
+        cutoff = _ts(_now() - timedelta(hours=max_age_hours))
+        return (
+            self.db.execute(
+                "SELECT 1 FROM runs WHERE status='running' AND started_at >= ? LIMIT 1", (cutoff,)
+            ).fetchone()
+            is not None
+        )
 
     @_locked
     def has_live_run(self) -> bool:

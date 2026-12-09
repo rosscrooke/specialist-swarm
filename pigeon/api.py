@@ -15,7 +15,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from pigeon.config import Settings
-from pigeon.pipeline import RunSummary, fetch_for_run, resolve_approval, run_pipeline
+from pigeon.pipeline import (
+    RunInProgress,
+    RunSummary,
+    fetch_for_run,
+    resolve_approval,
+    run_pipeline,
+)
 from pigeon.reply import save_draft
 from pigeon.store import ActionRecord, Approval, Store
 from pigeon.swarm.schema import Category, Decision, MailItem, Signals, UnsubscribeInfo
@@ -186,9 +192,13 @@ def create_app(deps: Deps) -> FastAPI:
         dry_run = body.dry_run
 
         def work() -> RunSummary:
-            # The worker thread owns the lock: it is held exactly as long as the thread runs,
-            # even if the request is cancelled while waiting.
+            # The worker thread acquires and releases the lock itself, so it is held exactly
+            # as long as the thread runs, even if the request is cancelled while waiting.
+            if not run_lock.acquire(blocking=False):
+                raise HTTPException(409, "run already in progress")
             try:
+                if store.has_running_run():  # e.g. a cron `pigeon run` in another process
+                    raise HTTPException(409, "run already in progress")
                 swarm = deps.swarm()  # fail fast (503) before fetching anything
                 actions = None if dry_run else deps.actions()
                 mails = deps.fetch_mails()
@@ -200,11 +210,11 @@ def create_app(deps: Deps) -> FastAPI:
                     actions=actions,
                     dry_run=dry_run,
                 )
+            except RunInProgress as e:
+                raise HTTPException(409, str(e)) from e
             finally:
                 run_lock.release()
 
-        if not run_lock.acquire(blocking=False):
-            raise HTTPException(409, "run already in progress")
         return await run_in_threadpool(work)
 
     @app.post("/mails/{mail_id}/chat")
