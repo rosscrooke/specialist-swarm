@@ -83,7 +83,7 @@ struct AutonomySettings: View {
 
             Section("Réponses") {
                 Toggle("Préparer un brouillon pour chaque mail à répondre", isOn: $policy.autoDrafts)
-                Text("Les brouillons sont enregistrés, jamais envoyés.")
+                Text("Les brouillons préparés automatiquement ne partent jamais sans vous.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
 

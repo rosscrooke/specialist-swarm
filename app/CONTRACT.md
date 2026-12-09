@@ -15,6 +15,7 @@ Le jeton Gmail et la clé Anthropic restent sur le serveur, jamais dans l'app.
 | Bouton « Trier » | `POST /runs` `{dry_run}` → `RunSummary` |
 | Assistant de réponse | `POST /mails/{id}/chat` `{message}` → texte en flux (`text/plain`) ; le brouillon est entre `<draft>…</draft>` |
 | Enregistrer le brouillon | `POST /mails/{id}/draft` `{body}` → `{draft_id}` (jamais d'envoi) |
+| Envoyer la réponse | `POST /mails/{id}/send` `{body}` → `{message_id}` : **à ajouter côté back** (hors plan V0) |
 
 Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Category`, `Decision`, `MailItem`, `Approval`, `RunSummary`.
 
@@ -32,3 +33,16 @@ Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Cate
 
 L'app approuve seule les décisions en attente qui respectent les règles de Réglages → Autonomie : seuil de confiance (90 % par défaut pour les suppressions), catégories protégées, priorité protégée. Pour une décision, la confiance retenue est la plus basse des deux : `triage_ad_confidence` ou `verifier_ad_confidence`.
 Limite : l'app doit être ouverte. Il faudrait que le serveur applique ces règles lui-même après chaque `pigeon run`, par exemple avec un `auto_delete_threshold` dans `Settings` et une route `GET/PUT /policy` pour que l'app les modifie.
+
+## Envoi des réponses (demande produit, hors plan V0)
+
+Le plan V0 prévoit « brouillons seulement, jamais d'envoi ». Le produit veut pouvoir envoyer. L'app appelle donc :
+
+`POST /mails/{id}/send` avec `{"body": "…"}` → `{"message_id": "…"}`
+
+Comportement attendu :
+- La réponse part dans le fil du mail (`In-Reply-To`, `References`, `threadId`), comme `create_draft`.
+- Envoi par `users.messages.send`, couvert par le scope `gmail.compose` déjà demandé.
+- `404` avec `detail` = mail inconnu, `502` si Gmail échoue. Une entrée `send_reply` est ajoutée dans `action_log`.
+
+L'app laisse 5 s pour annuler l'envoi avant d'appeler la route. Tant que la route n'existe pas, l'app affiche « L'envoi n'est pas encore disponible sur le serveur Pigeon ».

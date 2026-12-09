@@ -1,7 +1,7 @@
 import SwiftUI
 import PigeonCore
 
-/// Inspector content: the per-mail Reply Assistant. Saves Gmail drafts only, never sends.
+/// Inspector content: the per-mail Reply Assistant. Sends the reply (with an undo window) or saves it as a Gmail draft.
 public struct ReplyPanel: View {
     let model: AppModel
 
@@ -154,6 +154,8 @@ private struct DraftSection: View {
     let model: AppModel
     let mailID: String
 
+    private var canSend: Bool { MessageFormatting.sendableText(model.drafts[mailID] ?? "") != nil }
+
     private var draft: Binding<String> {
         Binding(get: { model.drafts[mailID] ?? "" }, set: { model.drafts[mailID] = $0 })
     }
@@ -162,23 +164,55 @@ private struct DraftSection: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Brouillon").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
             TextEditor(text: draft)
+                .disabled(model.pendingSends[mailID] != nil || model.sentMessageID[mailID] != nil)
                 .font(.system(size: 12.5))
                 .scrollContentBackground(.hidden)
                 .padding(6)
                 .frame(minHeight: 120, maxHeight: 220)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.4), lineWidth: 0.75))
-            HStack(spacing: 10) {
-                if model.savedDraftID[mailID] != nil {
-                    Label("Brouillon enregistré", systemImage: "checkmark")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+            if let sendAt = model.pendingSends[mailID] {
+                // Mail-style undo window.
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text("Envoi dans \(max(0, Int(sendAt.timeIntervalSince(context.date).rounded(.up)))) s…")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Annuler l'envoi") { model.cancelSend(mailID: mailID) }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.small)
+                            .keyboardShortcut("z", modifiers: .command)
+                    }
                 }
-                Spacer()
-                Button("Enregistrer le brouillon dans Gmail") {
-                    Task { await model.saveDraft(mailID: mailID) }
+            } else if model.sentMessageID[mailID] != nil {
+                Label("Réponse envoyée", systemImage: "checkmark")
+                    .font(.system(size: 12, weight: .medium))
+            } else {
+                HStack(spacing: 10) {
+                    if model.savedDraftID[mailID] != nil {
+                        Label("Brouillon enregistré", systemImage: "checkmark")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Enregistrer en brouillon") {
+                        Task { await model.saveDraft(mailID: mailID) }
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .disabled(!canSend)
+                    Button {
+                        model.send(mailID: mailID)
+                    } label: {
+                        Label("Envoyer", systemImage: "paperplane")
+                    }
+                    .buttonStyle(InvertedButtonStyle())
+                    .font(.system(size: 12, weight: .medium))
+                    .keyboardShortcut(.return, modifiers: [.command, .shift])
+                    .help("Envoyer la réponse (⇧⌘↩). Vous aurez 5 s pour annuler.")
+                    .disabled(!canSend)
                 }
-                .buttonStyle(InvertedButtonStyle())
-                .font(.system(size: 12, weight: .medium))
-                .disabled(MessageFormatting.sendableText(model.drafts[mailID] ?? "") == nil)
             }
         }
         .padding(12)
