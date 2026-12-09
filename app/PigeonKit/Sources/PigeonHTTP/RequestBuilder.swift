@@ -46,6 +46,13 @@ struct RequestBuilder: Sendable {
         return request
     }
 
+    func ask(_ message: String, mailID: String?) throws -> URLRequest {
+        var request = try post(["chat"], body: AskIn(message: message, mailID: mailID))
+        request.setValue("text/plain", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = HTTPConstants.chatTimeout
+        return request
+    }
+
     func saveDraft(mailID: String, body: String) throws -> URLRequest {
         try post(["mails", mailID, "draft"], body: DraftIn(body: body))
     }

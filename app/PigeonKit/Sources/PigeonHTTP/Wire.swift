@@ -46,6 +46,16 @@ struct RunIn: Encodable {
     enum CodingKeys: String, CodingKey { case dryRun = "dry_run" }
 }
 struct ChatIn: Encodable { let message: String }
+struct AskIn: Encodable {
+    let message: String
+    let mailID: String?
+    enum CodingKeys: String, CodingKey { case message, mailID = "mail_id" }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(message, forKey: .message)
+        try c.encode(mailID, forKey: .mailID) // explicit null when general
+    }
+}
 struct DraftIn: Encodable { let body: String }
 
 // MARK: - Response DTOs

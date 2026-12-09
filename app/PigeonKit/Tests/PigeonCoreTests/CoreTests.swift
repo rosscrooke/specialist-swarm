@@ -85,3 +85,20 @@ import Testing
     #expect(model.pendingSends["m1"] == nil)
     #expect(model.sentMessageID["m1"] == nil)
 }
+
+@Test func splitsAssistantCardsFromText() {
+    let text = "Deux mails.\n\n```pigeon-ui\n{\"mail_ids\": [\"m1\", \"m2\"], \"approval_ids\": [3]}\n```"
+    let (clean, cards) = AssistantCards.split(text)
+    #expect(clean == "Deux mails.")
+    #expect(cards == AssistantCards(mailIDs: ["m1", "m2"], approvalIDs: [3]))
+    // A block still streaming is hidden, not shown as raw JSON.
+    #expect(AssistantCards.split("Texte ```pigeon-ui\n{\"mail_").text == "Texte")
+}
+
+@MainActor @Test func askAboutRepliesListsMailsToAnswer() async {
+    let model = AppModel(service: MockService())
+    await model.ask("Qu'est-ce qui attend une réponse ?")
+    let (_, cards) = AssistantCards.split(model.generalChat.last?.text ?? "")
+    #expect(cards.mailIDs == ["m1", "m2"])
+    #expect(model.allMails.count == 12)
+}

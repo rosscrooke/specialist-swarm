@@ -177,6 +177,16 @@ struct Stub {
         }
     }
 
+    @Test func askSendsMessageWithNullMailID() async throws {
+        let stub = Stub { _ in .response(status: 200, contentType: "text/plain", chunks: [Data("Bonjour".utf8)]) }
+        var text = ""
+        for try await chunk in stub.service.ask("Résumé ?", mailID: nil) { text += chunk }
+        #expect(text == "Bonjour")
+        #expect(stub.requests.first?.url.path() == "/chat")
+        let body = try #require(stub.requests.first).body
+        #expect(String(decoding: body, as: UTF8.self).contains(#""mail_id":null"#))
+    }
+
     @Test func sendReply() async throws {
         let stub = Stub { _ in .json(#"{"message_id": "m-9"}"#) }
         #expect(try await stub.service.sendReply(mailID: "18c1", body: "Merci !") == "m-9")

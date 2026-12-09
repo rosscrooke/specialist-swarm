@@ -28,8 +28,13 @@ public final class AppModel {
     public var lastRun: RunSummary?
     public var lastError: String?
 
-    // Reply Assistant (right-hand panel), per mail
-    public var isReplyPanelOpen = false
+    // Assistant (right-hand panel): general conversation, or the Reply Assistant of one mail
+    public enum ChatScope: Hashable, Sendable { case general, mail }
+    public var chatScope: ChatScope = .general
+    public var generalChat: [ChatTurn] = []
+    /// Every mail, for the assistant's cards (independent of the open mailbox).
+    public var allMails: [Mail] = []
+    public var isReplyPanelOpen = true
     public var chat: [String: [ChatTurn]] = [:]
     public var drafts: [String: String] = [:]
     public var isChatting = false
@@ -228,6 +233,32 @@ public final class AppModel {
         }
         do { sentMessageID[mailID] = try await service.sendReply(mailID: mailID, body: body) }
         catch { lastError = error.localizedDescription }
+    }
+
+    /// General question to Pigeon (summary, trash, what to delete or answer).
+    public func ask(_ message: String) async {
+        isChatting = true
+        defer { isChatting = false }
+        generalChat.append(ChatTurn(role: .user, text: message))
+        let reply = ChatTurn(role: .assistant, text: "")
+        generalChat.append(reply)
+        do {
+            for try await chunk in service.ask(message, mailID: nil) {
+                guard let i = generalChat.firstIndex(where: { $0.id == reply.id }) else { break }
+                generalChat[i].text += chunk
+            }
+            // Cards reference approvals and mails: make sure they are loaded.
+            approvals = try await service.approvals()
+            allMails = try await service.mails(flagged: nil, category: nil)
+        } catch { lastError = error.localizedDescription }
+    }
+
+    /// From a card: open the mail and ask its Reply Assistant for a draft.
+    public func replyFromAssistant(mailID: String) async {
+        await select(mailID: mailID)
+        chatScope = .mail
+        isReplyPanelOpen = true
+        if drafts[mailID] == nil { await sendChat("Propose une réponse à ce mail.", mailID: mailID) }
     }
 
     public func saveDraft(mailID: String) async {
