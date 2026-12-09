@@ -7,7 +7,7 @@ Conventions:
 - Dates are ISO 8601 with a timezone, e.g. `2026-12-09T07:00:12.345678Z`.
 - Error bodies are `{"detail": "..."}` (FastAPI). Malformed requests return `422`.
 - `run_id` is a string (a 32-character hex id).
-- `503` on an endpoint that needs Gmail or the swarm means setup is incomplete: `"run `pigeon auth` first"` or `"run `pigeon provision` first"`. Read-only endpoints and rejecting an approval never need either.
+- `503` on an endpoint that needs Gmail or the swarm means setup is incomplete: `"run `pigeon auth` first"` (no Gmail token, or the token expired or was revoked and cannot be refreshed; the server never opens the sign-in itself) or `"run `pigeon provision` first"`. Read-only endpoints and rejecting an approval never need either.
 
 ## Shared shapes
 

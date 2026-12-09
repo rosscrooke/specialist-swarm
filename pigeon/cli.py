@@ -153,11 +153,20 @@ def main(argv: list[str] | None = None) -> None:
     parser = _parser()
     args = parser.parse_args(argv)
     settings = Settings.from_env()
+    from pigeon.gmail.auth import AuthRequired
+
+    try:
+        _dispatch(args, settings, parser)
+    except AuthRequired as e:
+        sys.exit(str(e))
+
+
+def _dispatch(args, settings: Settings, parser: argparse.ArgumentParser) -> None:
     match args.command:
         case "auth":
             from pigeon.gmail.auth import get_service
 
-            get_service(settings)
+            get_service(settings, interactive=True)
             print(f"Authorized; token saved to {settings.token_path}")
         case "provision":
             import anthropic

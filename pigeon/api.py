@@ -256,12 +256,13 @@ def build_deps(settings: Settings) -> Deps:
 
     def gmail() -> tuple[Any, Settings]:
         def make():
-            from pigeon.gmail.auth import get_service
+            from pigeon.gmail.auth import AuthRequired, get_service
 
-            if not settings.token_path.exists():
-                # Never start the interactive OAuth flow from inside a request.
-                raise HTTPException(503, "run `pigeon auth` first")
-            service = get_service(settings)
+            # get_service is non-interactive: it never starts the OAuth flow from a request.
+            try:
+                service = get_service(settings)
+            except AuthRequired as e:
+                raise HTTPException(503, str(e)) from e
             resolved = settings
             if not settings.user_email:
                 with gmail_lock:
