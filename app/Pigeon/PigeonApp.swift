@@ -15,7 +15,7 @@ struct PigeonApp: App {
                 .preferredColorScheme(settings.appearance.colorScheme)
                 .tint(.primary) // monochrome: black in light mode, white in dark mode
         }
-        .defaultSize(width: 1280, height: 800)
+        .defaultSize(width: 1440, height: 860)
 
         Settings {
             SettingsView(settings: settings)
@@ -51,12 +51,14 @@ struct RootView: View {
                 }
         } content: {
             MailboxContent(model: model)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 400)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 340)
         } detail: {
             MessageView(model: model)
+                .frame(minWidth: 460)
+                .safeAreaInset(edge: .bottom, spacing: 0) { ChatBar(model: model) }
                 .inspector(isPresented: $model.isReplyPanelOpen) {
                     ReplyPanel(model: model)
-                        .inspectorColumnWidth(min: 300, ideal: 380, max: 560)
+                        .inspectorColumnWidth(min: 300, ideal: 340, max: 520)
                 }
         }
         .onChange(of: settings.policy) { model.policy = settings.policy }

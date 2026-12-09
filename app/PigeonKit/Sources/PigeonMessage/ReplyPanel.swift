@@ -49,7 +49,6 @@ public struct ReplyPanel: View {
 private struct ReplyConversation: View {
     let model: AppModel
     let mailID: String
-    @State private var input = ""
 
     private var turns: [ChatTurn] { model.chat[mailID] ?? [] }
 
@@ -81,14 +80,11 @@ private struct ReplyConversation: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
-            Composer(text: $input, isBusy: model.isChatting) { send($0) }
-                .padding(12)
         }
     }
 
     private func send(_ raw: String) {
         guard !model.isChatting, let text = MessageFormatting.sendableText(raw) else { return }
-        if raw == input { input = "" }
         Task { await model.sendChat(text, mailID: mailID) }
     }
 }
@@ -239,8 +235,45 @@ private struct ErrorBanner: View {
     }
 }
 
-private struct Composer: View {
+/// Always-visible chat bar at the bottom of the message column, like Claude desktop's composer.
+/// It talks to the Reply Assistant of the selected mail and opens the panel to show the answer.
+public struct ChatBar: View {
+    let model: AppModel
+    @State private var input = ""
+    @FocusState private var focused: Bool
+
+    public init(model: AppModel) { self.model = model }
+
+    private var placeholder: String {
+        guard let mail = model.selectedMail else { return "Sélectionnez un mail pour en parler à Pigeon" }
+        return "Demandez à Pigeon à propos de « \(mail.subject) »…"
+    }
+
+    public var body: some View {
+        Composer(text: $input, placeholder: placeholder, isBusy: model.isChatting) { raw in
+            guard let mailID = model.selectedMailID, let text = MessageFormatting.sendableText(raw) else { return }
+            input = ""
+            model.isReplyPanelOpen = true
+            Task { await model.sendChat(text, mailID: mailID) }
+        }
+        .focused($focused)
+        .disabled(model.selectedMailID == nil)
+        .frame(maxWidth: 720)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+        .background {
+            // ⌘L focuses the bar from anywhere.
+            Button("") { focused = true }.keyboardShortcut("l").hidden()
+        }
+    }
+}
+
+struct Composer: View {
     @Binding var text: String
+    var placeholder = "Demandez à Pigeon…"
     let isBusy: Bool
     let send: (String) -> Void
 
@@ -248,7 +281,7 @@ private struct Composer: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Demandez à Pigeon…", text: $text, axis: .vertical)
+            TextField(placeholder, text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
                 .lineLimit(1...6)

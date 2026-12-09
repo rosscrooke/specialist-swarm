@@ -10,7 +10,7 @@ public struct MessageView: View {
     public var body: some View {
         Group {
             if let mail = model.selectedMail {
-                MessageContent(mail: mail) { model.isReplyPanelOpen = true }
+                MessageContent(mail: mail)
             } else if model.selectedMailID != nil {
                 ProgressView().controlSize(.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -24,12 +24,11 @@ public struct MessageView: View {
 
 private struct MessageContent: View {
     let mail: Mail
-    let reply: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                MessageHeader(mail: mail, reply: reply)
+                MessageHeader(mail: mail)
                     .padding(.horizontal, 24)
                     .padding(.top, 20)
                     .padding(.bottom, 14)
@@ -55,36 +54,30 @@ private struct MessageContent: View {
 
 private struct MessageHeader: View {
     let mail: Mail
-    let reply: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             InitialsAvatar(initials: MessageFormatting.initials(name: mail.fromName, address: mail.fromAddr))
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(mail.displaySender).font(.system(size: 13, weight: .semibold))
-                    if !mail.fromName.isEmpty {
-                        Text("<\(mail.fromAddr)>").font(.system(size: 12)).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 12)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(mail.displaySender)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                    Spacer(minLength: 8)
                     Text(MessageFormatting.headerDate(mail.date))
                         .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .fixedSize()
                 }
-                .lineLimit(1)
-                Text(mail.subject).font(.system(size: 13, weight: .medium))
+                if !mail.fromName.isEmpty {
+                    Text(mail.fromAddr).font(.system(size: 12)).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Text(mail.subject).font(.system(size: 15, weight: .semibold))
+                    .padding(.top, 4)
                 if let to = MessageFormatting.recipientsLine(mail.to) {
                     Text(to).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
-                HStack {
-                    Spacer()
-                    Button(action: reply) {
-                        Label("Répondre avec Pigeon", systemImage: "arrowshape.turn.up.left")
-                            .font(.system(size: 12))
-                    }
-                    .buttonStyle(OutlinedButtonStyle())
-                    .help("Ouvrir l'assistant de réponse")
-                }
-                .padding(.top, 6)
             }
         }
         .textSelection(.enabled)
@@ -115,17 +108,24 @@ private struct AnalysisBlock: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
-                HStack(spacing: 6) {
-                    Label(decision.category.label, systemImage: decision.category.symbol)
-                    Text("·").foregroundStyle(.tertiary)
-                    Text("Priorité \(decision.priority)/100").monospacedDigit()
-                    PriorityBar(fraction: MessageFormatting.priorityFraction(decision.priority))
-                        .frame(width: 60)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        categoryLabel
+                        Text("·").foregroundStyle(.tertiary)
+                        priority
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        categoryLabel
+                        priority
+                    }
                 }
                 .font(.system(size: 12))
                 let flags = MessageFormatting.flagLabels(for: decision)
                 if !flags.isEmpty {
-                    HStack(spacing: 6) { ForEach(flags, id: \.self) { FlagCapsule(text: $0) } }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { ForEach(flags, id: \.self) { FlagCapsule(text: $0) } }
+                        VStack(alignment: .leading, spacing: 4) { ForEach(flags, id: \.self) { FlagCapsule(text: $0) } }
+                    }
                 }
                 if !decision.priorityReason.isEmpty {
                     Text(decision.priorityReason).font(.system(size: 12)).foregroundStyle(.secondary)
@@ -138,6 +138,18 @@ private struct AnalysisBlock: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 2)
+    }
+
+    private var categoryLabel: some View {
+        Label(decision.category.label, systemImage: decision.category.symbol).fixedSize()
+    }
+
+    private var priority: some View {
+        HStack(spacing: 6) {
+            Text("Priorité \(decision.priority)/100").monospacedDigit().fixedSize()
+            PriorityBar(fraction: MessageFormatting.priorityFraction(decision.priority))
+                .frame(width: 60)
+        }
     }
 }
 
@@ -164,6 +176,7 @@ private struct FlagCapsule: View {
         Text(text)
             .font(.system(size: 11))
             .foregroundStyle(.secondary)
+            .fixedSize()
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.5), lineWidth: 0.75))
