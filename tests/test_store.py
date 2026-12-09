@@ -108,7 +108,9 @@ def test_add_approval_dedupes_pending(store):
     ap = store.get_approval(a1)
     assert ap.status == "approved" and ap.resolved_at is not None
     assert len(store.list_approvals()) == 1
-    assert store.add_approval("m1", "delete", ["new"]) != a1
+    # dedupe spans all statuses: a resolved approval is never recreated
+    assert store.ensure_approval("m1", "delete", ["new"]) == (a1, False)
+    assert len(store.list_approvals()) == 1
     assert store.get_approval(999) is None
 
 

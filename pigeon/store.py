@@ -268,23 +268,30 @@ class Store:
         ]
 
     # approvals
-    @_locked
     def add_approval(
         self, mail_id: str, kind: Literal["delete", "unsubscribe"], reasons: list[str]
     ) -> int:
+        return self.ensure_approval(mail_id, kind, reasons)[0]
+
+    @_locked
+    def ensure_approval(
+        self, mail_id: str, kind: Literal["delete", "unsubscribe"], reasons: list[str]
+    ) -> tuple[int, bool]:
+        """Return (id, created). One approval per (mail, kind), whatever its status:
+        a resolved approval is never recreated."""
         row = self.db.execute(
-            "SELECT id FROM approvals WHERE mail_id=? AND kind=? AND status='pending'",
+            "SELECT id FROM approvals WHERE mail_id=? AND kind=? ORDER BY id LIMIT 1",
             (mail_id, kind),
         ).fetchone()
         if row:
-            return row["id"]
+            return row["id"], False
         cur = self.db.execute(
             "INSERT INTO approvals (mail_id, kind, reasons, status, created_at) "
             "VALUES (?, ?, ?, 'pending', ?)",
             (mail_id, kind, json.dumps(reasons), _ts(_now())),
         )
         self.db.commit()
-        return cur.lastrowid
+        return cur.lastrowid, True
 
     @staticmethod
     def _approval(r: sqlite3.Row) -> Approval:

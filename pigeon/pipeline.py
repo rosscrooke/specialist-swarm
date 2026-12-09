@@ -132,12 +132,11 @@ def _apply(
         else:
             plan("unsubscribe")
     elif action == UnsubAction.APPROVAL:
-        store.add_approval(mail.id, "unsubscribe", reasons)
-        summary.approvals_added += 1
+        summary.approvals_added += store.ensure_approval(mail.id, "unsubscribe", reasons)[1]
 
     if d.delete_candidate:
-        store.add_approval(mail.id, "delete", [d.delete_reason or "flagged as delete candidate"])
-        summary.approvals_added += 1
+        reason = d.delete_reason or "flagged as delete candidate"
+        summary.approvals_added += store.ensure_approval(mail.id, "delete", [reason])[1]
 
 
 def resolve_approval(

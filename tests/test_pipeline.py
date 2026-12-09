@@ -310,3 +310,14 @@ def test_live_run_does_not_reapply(store):
         dry_run=False,
     )
     assert [c for c in actions.calls[before:] if c[0] != "ensure_labels"] == []
+
+
+def test_resolved_approval_not_recreated_by_live_run(store):
+    actions = FakeActions(store)
+    kw = {"settings": Settings(), "mails": load_mails(), "swarm": FakeSwarm(), "store": store}
+    run_pipeline(**kw, actions=actions, dry_run=True)
+    for a in store.list_approvals():
+        resolve_approval(store, actions, a.id, False)
+    live = run_pipeline(**kw, actions=actions, dry_run=False)
+    assert store.list_approvals() == []
+    assert live.approvals_added == 0
