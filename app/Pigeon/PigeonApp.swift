@@ -37,6 +37,18 @@ struct RootView: View {
         NavigationSplitView {
             MailboxSidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    // Status line at the bottom of the sidebar, like Mail's activity area.
+                    if settings.useMockData {
+                        Label("Données fictives", systemImage: "circle.dashed")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .help("Connectez le serveur Pigeon dans Réglages (⌘,)")
+                    }
+                }
         } content: {
             MailboxContent(model: model)
                 .navigationSplitViewColumnWidth(min: 320, ideal: 400)
@@ -46,17 +58,6 @@ struct RootView: View {
                     ReplyPanel(model: model)
                         .inspectorColumnWidth(min: 300, ideal: 380, max: 560)
                 }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if settings.useMockData {
-                Text("Données fictives : connectez le serveur Pigeon dans Réglages (⌘,).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(6)
-                    .frame(maxWidth: .infinity)
-                    .background(.background)
-                    .overlay(alignment: .bottom) { Divider() }
-            }
         }
         .toolbar {
             ToolbarItemGroup {
