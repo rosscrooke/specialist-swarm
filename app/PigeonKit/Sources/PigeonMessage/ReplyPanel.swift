@@ -1,0 +1,252 @@
+import SwiftUI
+import PigeonCore
+
+/// Inspector content: the per-mail Reply Assistant. Saves Gmail drafts only, never sends.
+public struct ReplyPanel: View {
+    let model: AppModel
+
+    public init(model: AppModel) { self.model = model }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            if let mailID = model.selectedMailID {
+                ReplyConversation(model: model, mailID: mailID)
+            } else {
+                ContentUnavailableView("Aucun message sélectionné", systemImage: "envelope")
+                    .frame(maxHeight: .infinity)
+            }
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Assistant de réponse").font(.system(size: 13, weight: .semibold))
+                if let subject = model.selectedMail?.subject {
+                    Text(subject).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            Button {
+                model.isReplyPanelOpen = false
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Fermer l'assistant")
+            .accessibilityLabel("Fermer")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+}
+
+private struct ReplyConversation: View {
+    let model: AppModel
+    let mailID: String
+    @State private var input = ""
+
+    private var turns: [ChatTurn] { model.chat[mailID] ?? [] }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if turns.isEmpty {
+                            SuggestionChips { send($0) }
+                        }
+                        ForEach(turns) { TurnView(turn: $0) }
+                        if model.isChatting && turns.last?.text.isEmpty != false {
+                            TypingIndicator()
+                        }
+                        Color.clear.frame(height: 1).id("bottom")
+                    }
+                    .padding(14)
+                }
+                .onChange(of: turns.last?.text) { proxy.scrollTo("bottom", anchor: .bottom) }
+                .onChange(of: model.drafts[mailID] != nil) { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
+            if model.drafts[mailID] != nil {
+                Divider()
+                DraftSection(model: model, mailID: mailID)
+            }
+            if let error = model.lastError {
+                ErrorBanner(message: error) { model.lastError = nil }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
+            Composer(text: $input, isBusy: model.isChatting) { send($0) }
+                .padding(12)
+        }
+    }
+
+    private func send(_ raw: String) {
+        guard !model.isChatting, let text = MessageFormatting.sendableText(raw) else { return }
+        if raw == input { input = "" }
+        Task { await model.sendChat(text, mailID: mailID) }
+    }
+}
+
+private struct TurnView: View {
+    let turn: ChatTurn
+
+    var body: some View {
+        switch turn.role {
+        case .user:
+            HStack {
+                Spacer(minLength: 40)
+                Text(turn.text)
+                    .font(.system(size: 12.5))
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.secondary.opacity(0.12)))
+            }
+        case .assistant:
+            let text = DraftExtractor.stripDrafts(from: turn.text)
+            if !text.isEmpty {
+                Text(text)
+                    .font(.system(size: 12.5))
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+private struct TypingIndicator: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.3)) { context in
+            let step = Int(context.date.timeIntervalSinceReferenceDate / 0.3) % 3
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle().fill(Color.secondary.opacity(i == step ? 0.8 : 0.3)).frame(width: 5, height: 5)
+                }
+            }
+        }
+        .accessibilityLabel("Pigeon écrit…")
+    }
+}
+
+private struct SuggestionChips: View {
+    let pick: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Suggestions").font(.system(size: 11)).foregroundStyle(.secondary)
+            ForEach(MessageFormatting.suggestions, id: \.self) { s in
+                Button(s) { pick(s) }
+                    .buttonStyle(OutlinedButtonStyle())
+                    .font(.system(size: 12))
+            }
+        }
+    }
+}
+
+private struct DraftSection: View {
+    let model: AppModel
+    let mailID: String
+
+    private var draft: Binding<String> {
+        Binding(get: { model.drafts[mailID] ?? "" }, set: { model.drafts[mailID] = $0 })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Brouillon").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            TextEditor(text: draft)
+                .font(.system(size: 12.5))
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .frame(minHeight: 120, maxHeight: 220)
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.4), lineWidth: 0.75))
+            HStack(spacing: 10) {
+                if model.savedDraftID[mailID] != nil {
+                    Label("Brouillon enregistré", systemImage: "checkmark")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Enregistrer le brouillon dans Gmail") {
+                    Task { await model.saveDraft(mailID: mailID) }
+                }
+                .buttonStyle(InvertedButtonStyle())
+                .font(.system(size: 12, weight: .medium))
+                .disabled(MessageFormatting.sendableText(model.drafts[mailID] ?? "") == nil)
+            }
+        }
+        .padding(12)
+    }
+}
+
+private struct ErrorBanner: View {
+    let message: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.circle").foregroundStyle(.secondary)
+            Text(message).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
+            Spacer(minLength: 4)
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Masquer l'erreur")
+        }
+        .padding(8)
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.4), lineWidth: 0.75))
+    }
+}
+
+private struct Composer: View {
+    @Binding var text: String
+    let isBusy: Bool
+    let send: (String) -> Void
+
+    private var canSend: Bool { !isBusy && MessageFormatting.sendableText(text) != nil }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField("Demandez à Pigeon…", text: $text, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12.5))
+                .lineLimit(1...6)
+                .onKeyPress(.return, phases: .down) { press in
+                    if press.modifiers.contains(.shift) {
+                        text += "\n"
+                    } else if canSend {
+                        send(text)
+                    }
+                    return .handled
+                }
+            Button { send(text) } label: {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Color(nsColor: .windowBackgroundColor))
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(Color.primary.opacity(canSend ? 1 : 0.25)))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canSend)
+            .accessibilityLabel("Demander à Pigeon")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.secondary.opacity(0.45), lineWidth: 0.75))
+    }
+}
+
+#Preview("Assistant") {
+    let model = AppModel(service: MockService())
+    ReplyPanel(model: model)
+        .frame(width: 340, height: 640)
+        .task { await model.select(mailID: "m1") }
+}
