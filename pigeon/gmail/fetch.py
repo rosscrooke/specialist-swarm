@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import re
+import threading
 from datetime import UTC, datetime
 from email.utils import getaddresses, parseaddr, parsedate_to_datetime
 from html.parser import HTMLParser
@@ -149,11 +150,17 @@ def parse_message(raw: dict, user_email: str, body_limit: int) -> MailItem:
 
 
 class GmailFetcher:
-    def __init__(self, service, store: Store, user_email: str, body_limit: int):
+    def __init__(self, service, store: Store, user_email: str, body_limit: int, lock=None):
         self.service = service
         self.store = store
         self.user_email = user_email.lower()
         self.body_limit = body_limit
+        # Shared with GmailActions on the same service: httplib2 is not thread-safe.
+        self._lock = lock if lock is not None else threading.RLock()
+
+    def _execute(self, request):
+        with self._lock:
+            return request.execute()
 
     def has_sent_to(self, addr: str) -> bool:
         addr = addr.lower()
@@ -161,11 +168,8 @@ class GmailFetcher:
             return True  # fail-safe: blocks auto-unsubscribe, no query built from junk
         if self.store.get_sent_cache(addr):
             return True
-        resp = (
-            self.service.users()
-            .messages()
-            .list(userId="me", q=f"in:sent to:{addr}", maxResults=1)
-            .execute()
+        resp = self._execute(
+            self.service.users().messages().list(userId="me", q=f"in:sent to:{addr}", maxResults=1)
         )
         has_sent = bool(resp.get("messages"))
         if has_sent:  # never cache False: the user may write to this sender later
@@ -173,7 +177,7 @@ class GmailFetcher:
         return has_sent
 
     def _thread_started_by_user(self, thread_id: str) -> bool:
-        thread = (
+        thread = self._execute(
             self.service.users()
             .threads()
             .get(
@@ -182,7 +186,6 @@ class GmailFetcher:
                 format="metadata",
                 metadataHeaders=["From"],
             )
-            .execute()
         )
         msgs = thread.get("messages", [])
         if not msgs:
@@ -195,7 +198,7 @@ class GmailFetcher:
         ids: list[str] = []
         page_token = None
         while len(ids) < max_results:
-            resp = (
+            resp = self._execute(
                 self.service.users()
                 .messages()
                 .list(
@@ -204,7 +207,6 @@ class GmailFetcher:
                     maxResults=min(100, max_results - len(ids)),
                     pageToken=page_token,
                 )
-                .execute()
             )
             ids.extend(m["id"] for m in resp.get("messages", []))
             page_token = resp.get("nextPageToken")
@@ -212,7 +214,9 @@ class GmailFetcher:
                 break
         items: list[MailItem] = []
         for mid in ids[:max_results]:
-            raw = self.service.users().messages().get(userId="me", id=mid, format="full").execute()
+            raw = self._execute(
+                self.service.users().messages().get(userId="me", id=mid, format="full")
+            )
             item = parse_message(raw, self.user_email, self.body_limit)
             item.signals.thread_started_by_user = self._thread_started_by_user(item.thread_id)
             item.signals.user_has_sent_to_sender = self.has_sent_to(item.from_addr)

@@ -235,6 +235,7 @@ def build_deps(settings: Settings) -> Deps:
     """Real dependencies, each built on first use and then cached."""
     store = Store(settings.db_path)
     lock = threading.RLock()
+    gmail_lock = threading.RLock()  # one Gmail service is shared by all request threads
     cache: dict[str, Any] = {}
 
     def once(key: str, make: Callable[[], Any]) -> Any:
@@ -273,7 +274,7 @@ def build_deps(settings: Settings) -> Deps:
 
             from pigeon.gmail.actions import GmailActions
 
-            return GmailActions(gmail()[0], store, httpx.Client())
+            return GmailActions(gmail()[0], store, httpx.Client(), lock=gmail_lock)
 
         return once("actions", make)
 
@@ -303,7 +304,9 @@ def build_deps(settings: Settings) -> Deps:
         from pigeon.gmail.fetch import GmailFetcher
 
         service, resolved = gmail()
-        fetcher = GmailFetcher(service, store, resolved.user_email, resolved.body_limit)
+        fetcher = GmailFetcher(
+            service, store, resolved.user_email, resolved.body_limit, lock=gmail_lock
+        )
         return fetch_for_run(fetcher, store, resolved)
 
     return Deps(

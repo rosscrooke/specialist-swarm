@@ -3,6 +3,7 @@
 import base64
 import logging
 import re
+import threading
 from email.errors import HeaderParseError
 from email.message import EmailMessage
 from urllib.parse import unquote, urlsplit
@@ -37,13 +38,20 @@ def _describe(e: Exception) -> str:
 
 
 class GmailActions:
-    def __init__(self, service, store: Store, http: httpx.Client):
+    def __init__(self, service, store: Store, http: httpx.Client, lock=None):
         self.service = service
         self.store = store
         self.http = http
+        # googleapiclient/httplib2 is not thread-safe: every execute() runs under this lock,
+        # shared with any GmailFetcher that uses the same service.
+        self._lock = lock if lock is not None else threading.RLock()
         self._labels: dict[str, str] | None = None
 
     # -- helpers
+    def _execute(self, request):
+        with self._lock:
+            return request.execute()
+
     def _fail(self, mail_id: str, action: str, e: Exception) -> None:
         detail = _describe(e)
         log.error("%s failed for %s: %s", action, mail_id, detail)
@@ -53,19 +61,19 @@ class GmailActions:
         body: dict = {"addLabelIds": add}
         if remove:
             body["removeLabelIds"] = remove
-        self.service.users().messages().modify(userId="me", id=mail_id, body=body).execute()
+        self._execute(self.service.users().messages().modify(userId="me", id=mail_id, body=body))
 
     # -- labels
     def ensure_labels(self) -> dict[str, str]:
         if self._labels is not None:
             return self._labels
         users = self.service.users()
-        existing = users.labels().list(userId="me").execute().get("labels", [])
+        existing = self._execute(users.labels().list(userId="me")).get("labels", [])
         labels = {lb["name"]: lb["id"] for lb in existing}
         wanted = [LABEL_IMPORTANT, LABEL_UNSUBSCRIBED, *(category_label(c) for c in Category)]
         for name in wanted:
             if name not in labels:
-                created = users.labels().create(userId="me", body={"name": name}).execute()
+                created = self._execute(users.labels().create(userId="me", body={"name": name}))
                 labels[name] = created["id"]
         self._labels = labels
         return labels
@@ -144,12 +152,12 @@ class GmailActions:
         msg["To"] = addr
         msg["Subject"] = "unsubscribe"
         msg.set_content("")
-        self.service.users().messages().send(userId="me", body={"raw": _raw(msg)}).execute()
+        self._execute(self.service.users().messages().send(userId="me", body={"raw": _raw(msg)}))
 
     # -- trash / drafts
     def trash(self, mail_id: str) -> bool:
         try:
-            self.service.users().messages().trash(userId="me", id=mail_id).execute()
+            self._execute(self.service.users().messages().trash(userId="me", id=mail_id))
         except HttpError as e:
             self._fail(mail_id, "trash", e)
             return False
@@ -166,14 +174,13 @@ class GmailActions:
             msg["References"] = mail.message_id_header
         msg.set_content(body)
         try:
-            draft = (
+            draft = self._execute(
                 self.service.users()
                 .drafts()
                 .create(
                     userId="me",
                     body={"message": {"raw": _raw(msg), "threadId": mail.thread_id}},
                 )
-                .execute()
             )
         except HttpError as e:
             self._fail(mail.id, "create_draft", e)

@@ -277,3 +277,63 @@ def test_unsubscribe_mailto_header_injection_rejected(store, mailto):
     assert not store.was_unsubscribed("ann@example.com")
     rec = last_action(store)
     assert (rec.action, rec.status) == ("unsubscribe", "failed") and rec.detail
+
+
+class _OverlapReq:
+    def __init__(self, svc, result):
+        self.svc, self.result = svc, result
+
+    def execute(self):
+        import time
+
+        with self.svc.guard:
+            self.svc.active += 1
+            self.svc.max_active = max(self.svc.max_active, self.svc.active)
+        time.sleep(0.005)
+        with self.svc.guard:
+            self.svc.active -= 1
+        return self.result
+
+
+class OverlapGmail(FakeGmail):
+    """execute() records how many calls run at the same time."""
+
+    def __init__(self):
+        import threading
+
+        super().__init__()
+        self.guard = threading.Lock()
+        self.active = 0
+        self.max_active = 0
+
+    def _call(self, name, kw, result=None):
+        return _OverlapReq(self, result if result is not None else {})
+
+    def threads(self):
+        return types.SimpleNamespace(get=lambda **kw: _OverlapReq(self, {"messages": []}))
+
+
+def test_gmail_calls_serialized(store):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from pigeon.gmail.fetch import GmailFetcher
+
+    svc = OverlapGmail()
+    lock = threading.RLock()
+    http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
+    a = GmailActions(svc, store, http, lock=lock)
+    f = GmailFetcher(svc, store, "me@x.com", 2000, lock=lock)
+    a.ensure_labels()
+    jobs = [lambda i=i: a.trash(f"m{i}") for i in range(8)]
+    jobs += [lambda i=i: a.label_category(f"m{i}", Category.ad) for i in range(8)]
+    jobs += [lambda i=i: f.has_sent_to(f"x{i}@y.com") for i in range(8)]
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda job: job(), jobs))
+    assert svc.max_active == 1
+
+
+def test_gmail_default_lock_is_private(store):
+    a = GmailActions(FakeGmail(), store, httpx.Client())
+    b = GmailActions(FakeGmail(), store, httpx.Client())
+    assert a._lock is not b._lock
