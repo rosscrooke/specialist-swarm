@@ -1,7 +1,7 @@
 # Generate the Xcode project: `cd app && xcodegen` → Pigeon.xcodeproj
 name: Pigeon
 options:
-  bundleIdPrefix: com.example
+  bundleIdPrefix: com.theodo
   deploymentTarget:
     macOS: "15.0"
 packages:
@@ -17,7 +17,7 @@ targets:
         product: PigeonKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.pigeon   # set your own before archiving
+        PRODUCT_BUNDLE_IDENTIFIER: com.theodo.pigeon
         DEVELOPMENT_TEAM: 4WTQGGKVHL
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
