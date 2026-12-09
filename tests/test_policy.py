@@ -92,3 +92,23 @@ def test_candidate_by_triage_confidence_alone():
     action, reasons = evaluate_unsubscribe(make_mail(), d, T)
     assert action == UnsubAction.APPROVAL
     assert reasons == ["triage confidence 0.50 < 0.9"]
+
+
+def test_mailto_domain_mismatch_goes_to_approval():
+    mail = make_mail(UnsubscribeInfo(mailto="mailto:victim@other.org?subject=hi"))
+    mail.from_addr = "shop@brand.com"
+    assert evaluate_unsubscribe(mail, make_decision(), T) == (
+        UnsubAction.APPROVAL,
+        ["mailto domain differs from sender"],
+    )
+
+
+def test_mailto_same_registrable_domain_auto():
+    mail = make_mail(UnsubscribeInfo(mailto="mailto:unsub@List.Brand.com"))
+    mail.from_addr = "deals@news.brand.com"
+    assert evaluate_unsubscribe(mail, make_decision(), T) == (UnsubAction.AUTO, [])
+
+
+def test_one_click_passes_even_with_foreign_mailto():
+    info = UnsubscribeInfo(https_url="https://x.test/u", mailto="mailto:a@other.org", one_click=True)
+    assert evaluate_unsubscribe(make_mail(info), make_decision(), T) == (UnsubAction.AUTO, [])

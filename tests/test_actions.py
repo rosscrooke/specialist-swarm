@@ -148,9 +148,21 @@ def test_unsubscribe_mailto_sends_message(store):
     assert a.unsubscribe(mail) is True
     sent = svc.named("messages.send")[0]["body"]
     msg = email.message_from_bytes(base64.urlsafe_b64decode(sent["raw"]))
-    assert msg["To"] == "u@x.com" and msg["Subject"] == "Remove me"
+    assert msg["To"] == "u@x.com" and msg["Subject"] == "unsubscribe"
     assert last_action(store).action == "archive"
     assert store.list_actions()[1].detail == "mailto"
+
+
+def test_unsubscribe_mail_uses_fixed_subject(store):
+    svc = FakeGmail()
+    a = make_actions(store, svc)
+    mailto = "mailto:u@x.com?subject=Buy%20now&body=hello%0D%0ABcc:evil@x.com"
+    assert a.unsubscribe(make_mail(list_unsubscribe=UnsubscribeInfo(mailto=mailto))) is True
+    sent = svc.named("messages.send")[0]["body"]
+    msg = email.message_from_bytes(base64.urlsafe_b64decode(sent["raw"]))
+    assert msg["To"] == "u@x.com" and msg["Subject"] == "unsubscribe"
+    assert msg["Bcc"] is None
+    assert msg.get_payload().strip() == ""
 
 
 def test_unsubscribe_failure_does_not_archive(store):
@@ -251,7 +263,6 @@ def test_create_draft_no_double_re_and_failure(store):
     "mailto",
     [
         "mailto:a@x.com%0ABcc:evil@x.com",
-        "mailto:a@x.com?subject=hi%0D%0ABcc:evil@x.com",
         "mailto:",
         "mailto:not-an-address",
     ],

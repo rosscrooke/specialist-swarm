@@ -2,7 +2,7 @@
 
 Pigeon is a personal Gmail assistant. A Python backend triages your inbox once a day with a swarm of Claude agents, labels and ranks each mail, and proposes cleanup actions. A macOS app (in `app/`) shows the results.
 
-Pigeon never sends mail on your behalf and never deletes anything without your approval.
+Pigeon never sends replies; the only mail it sends is an unsubscribe request to the sender's own domain (or after your approval). It never deletes anything without your approval.
 
 ## What it does
 
@@ -39,7 +39,7 @@ Local Python applies every action. The agents see mail content only and never ca
 ## Safety rules
 
 - **Unsubscribe gate.** Pigeon auto-unsubscribes only when all four checks pass:
-  1. The mail has a `List-Unsubscribe` header that is RFC 8058 one-click (`https`) or `mailto:`. Links in the mail body are never used.
+  1. The mail has a `List-Unsubscribe` header that is RFC 8058 one-click (`https`) or `mailto:`. A `mailto:` counts only if its address is on the sender's own domain; the request mail always has the subject `unsubscribe` and an empty body. Links in the mail body are never used.
   2. You have never sent mail to that sender.
   3. Triage's ad probability is at least 0.9.
   4. The Ad Verifier, judging blind, also gives an ad probability of at least 0.9.
