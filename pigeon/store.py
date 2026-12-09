@@ -191,6 +191,13 @@ class Store:
         )
 
     @_locked
+    def last_ok_live_run_started_at(self) -> datetime | None:
+        r = self.db.execute(
+            "SELECT started_at FROM runs WHERE dry_run=0 AND status='ok' ORDER BY seq DESC LIMIT 1"
+        ).fetchone()
+        return _dt(r["started_at"]) if r else None
+
+    @_locked
     def has_live_run(self) -> bool:
         return (
             self.db.execute(

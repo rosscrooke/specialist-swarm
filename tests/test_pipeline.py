@@ -472,3 +472,18 @@ def test_cli_run_refuses_when_run_in_progress(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         main(["run"])
     assert "run already in progress" in str(exc.value.code)
+
+
+def test_fetch_window_covers_gap_since_last_run(store):
+    from datetime import UTC, datetime, timedelta
+
+    t0 = datetime(2026, 12, 1, 7, tzinfo=UTC)
+    run = store.start_run(dry_run=False)
+    store.finish_run(run, "ok", "")
+    store.db.execute("UPDATE runs SET started_at=? WHERE id=?", (t0.isoformat(), run))
+    assert store.last_ok_live_run_started_at() == t0
+    f = FakeFetcher()
+    fetch_for_run(f, store, Settings(lookback_hours=24), now=t0 + timedelta(hours=50))
+    fetch_for_run(f, store, Settings(lookback_hours=24), now=t0 + timedelta(hours=3))
+    fetch_for_run(f, store, Settings(lookback_hours=24), now=t0 + timedelta(days=90))
+    assert f.calls == [(50, 500), (24, 500), (720, 500)]

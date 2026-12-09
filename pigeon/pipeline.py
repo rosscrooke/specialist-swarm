@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from pigeon.config import Settings
 from pigeon.gmail.actions import GmailActions
@@ -38,13 +40,21 @@ class RunSummary:
     digest: str = ""
 
 
-def fetch_for_run(fetcher: GmailFetcher, store: Store, settings: Settings) -> list[MailItem]:
-    """Until a live run has finished ok, backfill a month; afterwards look back `lookback_hours`."""
+def fetch_for_run(
+    fetcher: GmailFetcher, store: Store, settings: Settings, now: datetime | None = None
+) -> list[MailItem]:
+    """Until a live run has finished ok, backfill a month; afterwards look back
+    `lookback_hours`, or further to cover the gap since the last ok live run (max a month)."""
     if not store.has_live_run():
         return fetcher.fetch_recent(
             lookback_hours=BACKFILL_HOURS, max_results=settings.backfill_max
         )
-    return fetcher.fetch_recent(lookback_hours=settings.lookback_hours, max_results=INCREMENTAL_MAX)
+    hours = settings.lookback_hours
+    last = store.last_ok_live_run_started_at()
+    if last is not None:
+        gap = ((now or datetime.now(UTC)) - last).total_seconds() / 3600
+        hours = min(max(hours, math.ceil(gap)), BACKFILL_HOURS)
+    return fetcher.fetch_recent(lookback_hours=hours, max_results=INCREMENTAL_MAX)
 
 
 def run_pipeline(
