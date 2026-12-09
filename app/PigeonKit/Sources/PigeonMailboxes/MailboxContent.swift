@@ -143,6 +143,7 @@ struct DigestPane: View {
 
 struct ApprovalsPane: View {
     let model: AppModel
+    @State private var selection: Set<Int> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -152,17 +153,103 @@ struct ApprovalsPane: View {
                 ContentUnavailableView("Rien à approuver", systemImage: "checkmark.seal")
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(model.approvals) { approval in
-                            ApprovalRow(approval: approval, mail: model.mails.first { $0.id == approval.mailID }) { approve in
-                                Task { await model.resolve(approval, approve: approve) }
+                    LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                        ForEach(ApprovalBatches.groups(model.approvals), id: \.kind) { group in
+                            Section {
+                                ForEach(group.items) { approval in
+                                    ApprovalRow(
+                                        approval: approval,
+                                        mail: model.mails.first { $0.id == approval.mailID },
+                                        isSelected: selection.contains(approval.id),
+                                        onToggle: { toggle(approval.id) }
+                                    ) { approve in
+                                        selection.remove(approval.id)
+                                        Task { await model.resolve(approval, approve: approve) }
+                                    }
+                                    Divider().padding(.leading, 44)
+                                }
+                            } header: {
+                                batchHeader(group)
                             }
-                            Divider().padding(.leading, 44)
                         }
                     }
                 }
+                if !selection.isEmpty { selectionBar }
             }
         }
+        .disabled(model.isResolvingBatch)
+        .onChange(of: model.approvals) { selection.formIntersection(model.approvals.map(\.id)) }
+    }
+
+    /// Section header with one-click batch actions, e.g. "Suppressions · 5   Tout refuser  Tout approuver".
+    private func batchHeader(_ group: ApprovalBatches.Group) -> some View {
+        HStack(spacing: 10) {
+            Button { toggleAll(group) } label: {
+                Image(systemName: group.items.allSatisfy { selection.contains($0.id) } ? "checkmark.circle.fill" : "circle")
+            }
+            .buttonStyle(.plain)
+            .help("Tout sélectionner")
+            Text("\(ApprovalBatches.title(group.kind)) · \(group.items.count)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button("Tout refuser") { resolve(group.items, approve: false) }
+                .buttonStyle(.borderless)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Button { resolve(group.items, approve: true) } label: {
+                InvertedCapsule(text: "Tout approuver")
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.background)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    /// Bottom bar for an arbitrary selection, like Mail's multi-selection.
+    private var selectionBar: some View {
+        let selected = model.approvals.filter { selection.contains($0.id) }
+        return VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 10) {
+                if model.isResolvingBatch { ProgressView().controlSize(.small) }
+                Text(selected.count == 1 ? "1 sélectionnée" : "\(selected.count) sélectionnées")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Button("Désélectionner") { selection.removeAll() }
+                    .buttonStyle(.borderless)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Refuser") { resolve(selected, approve: false) }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                Button { resolve(selected, approve: true) } label: {
+                    InvertedCapsule(text: "Approuver la sélection")
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+        .background(.background)
+    }
+
+    private func toggle(_ id: Int) {
+        if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
+    }
+
+    private func toggleAll(_ group: ApprovalBatches.Group) {
+        let ids = Set(group.items.map(\.id))
+        if ids.isSubset(of: selection) { selection.subtract(ids) } else { selection.formUnion(ids) }
+    }
+
+    private func resolve(_ batch: [Approval], approve: Bool) {
+        selection.subtract(batch.map(\.id))
+        Task { await model.resolve(batch: batch, approve: approve) }
     }
 
     private var approvalCount: String {
@@ -171,17 +258,55 @@ struct ApprovalsPane: View {
     }
 }
 
+/// Groups pending approvals into batches by kind (deletes first).
+public enum ApprovalBatches {
+    public struct Group: Sendable {
+        public let kind: Approval.Kind
+        public let items: [Approval]
+    }
+
+    public static func groups(_ approvals: [Approval]) -> [Group] {
+        [Approval.Kind.delete, .unsubscribe].compactMap { kind in
+            let items = approvals.filter { $0.kind == kind }
+            return items.isEmpty ? nil : Group(kind: kind, items: items)
+        }
+    }
+
+    public static func title(_ kind: Approval.Kind) -> String {
+        kind == .delete ? "Suppressions" : "Désinscriptions"
+    }
+}
+
+struct InvertedCapsule: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Color(nsColor: .windowBackgroundColor))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(.primary))
+    }
+}
+
 struct ApprovalRow: View {
     let approval: Approval
     let mail: Mail?
+    let isSelected: Bool
+    let onToggle: () -> Void
     let onResolve: (Bool) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: approval.kind == .delete ? "trash" : "envelope.badge.minus")
-                .font(.body)
-                .frame(width: 22)
-                .padding(.top, 1)
+            Button(action: onToggle) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.body)
+                    .foregroundStyle(isSelected ? .primary : .tertiary)
+            }
+            .buttonStyle(.plain)
+            .frame(width: 22)
+            .padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text(approval.kind == .delete ? "Supprimer" : "Se désinscrire")
                     .font(.body.weight(.semibold))
@@ -201,12 +326,7 @@ struct ApprovalRow: View {
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                 Button { onResolve(true) } label: {
-                    Text("Approuver")
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(Color(nsColor: .windowBackgroundColor))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(.primary))
+                    InvertedCapsule(text: "Approuver")
                 }
                 .buttonStyle(.plain)
             }

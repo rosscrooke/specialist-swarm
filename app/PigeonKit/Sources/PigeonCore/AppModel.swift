@@ -24,6 +24,7 @@ public final class AppModel {
     // Status
     public var isLoading = false
     public var isRunning = false
+    public var isResolvingBatch = false
     public var lastRun: RunSummary?
     public var lastError: String?
 
@@ -94,6 +95,31 @@ public final class AppModel {
             approvals.removeAll { $0.id == approval.id }
             counts[.approvals] = approvals.count
         } catch { lastError = error.localizedDescription }
+    }
+
+    /// Batch approve/reject. The API has no batch endpoint: one request per approval, run concurrently.
+    /// Successes leave the list; failures stay and are reported in `lastError`.
+    public func resolve(batch: [Approval], approve: Bool) async {
+        guard !batch.isEmpty else { return }
+        isResolvingBatch = true
+        defer { isResolvingBatch = false }
+        let service = service
+        let results = await withTaskGroup(of: (Int, Bool).self) { group in
+            for approval in batch {
+                group.addTask {
+                    do { _ = try await service.resolveApproval(id: approval.id, approve: approve); return (approval.id, true) }
+                    catch { return (approval.id, false) }
+                }
+            }
+            var collected: [(Int, Bool)] = []
+            for await result in group { collected.append(result) }
+            return collected
+        }
+        let done = Set(results.filter(\.1).map(\.0))
+        approvals.removeAll { done.contains($0.id) }
+        counts[.approvals] = approvals.count
+        let failed = results.count - done.count
+        if failed > 0 { lastError = "\(failed) décision(s) sur \(results.count) n'ont pas pu être appliquées." }
     }
 
     public func runTriage(dryRun: Bool) async {

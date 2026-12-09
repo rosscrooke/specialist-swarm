@@ -26,3 +26,4 @@ Le modèle Swift (`app/PigeonKit/Sources/PigeonCore/Models.swift`) reprend `Cate
 - Il n'y a pas de filtre `needs_reply` côté serveur : l'app filtre elle-même.
 - Une `category` inconnue est lue comme `other`. `run_id` peut être une chaîne ou un entier.
 - Pas d'authentification ni de préfixe `/api`.
+- Approbation par lots : pas d'endpoint groupé, l'app envoie un `POST /approvals/{id}` par décision, en parallèle. Un `POST /approvals/batch` `{ids, approve}` serait plus rapide.

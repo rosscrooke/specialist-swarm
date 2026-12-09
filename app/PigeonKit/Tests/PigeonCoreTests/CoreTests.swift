@@ -29,3 +29,12 @@ import Testing
     #expect(model.approvals.count == 2)
     #expect(model.counts[.approvals] == 2)
 }
+
+@MainActor @Test func batchApprovalClearsAllPendingOfAKind() async {
+    let model = AppModel(service: MockService())
+    await model.open(.approvals)
+    let unsubscribes = model.approvals.filter { $0.kind == .unsubscribe }
+    await model.resolve(batch: unsubscribes, approve: true)
+    #expect(model.approvals.map(\.kind) == [.delete])
+    #expect(model.lastError == nil)
+}
