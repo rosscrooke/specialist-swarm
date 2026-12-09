@@ -54,7 +54,7 @@ struct RootView: View {
                 .navigationSplitViewColumnWidth(min: 300, ideal: 340)
         } detail: {
             MessageView(model: model)
-                .frame(minWidth: 460)
+                .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .bottom, spacing: 0) { ChatBar(model: model) }
                 .inspector(isPresented: $model.isReplyPanelOpen) {
                     ReplyPanel(model: model)

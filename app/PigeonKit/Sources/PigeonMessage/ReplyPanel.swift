@@ -260,7 +260,8 @@ public struct ChatBar: View {
         .disabled(model.selectedMailID == nil)
         .frame(maxWidth: 720)
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }

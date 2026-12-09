@@ -18,6 +18,7 @@ public struct MessageView: View {
                 ContentUnavailableView("Aucun message sélectionné", systemImage: "envelope")
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .textBackgroundColor))
     }
 }
