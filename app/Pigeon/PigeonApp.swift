@@ -55,7 +55,6 @@ struct RootView: View {
         } detail: {
             MessageView(model: model)
                 .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom, spacing: 0) { ChatBar(model: model) }
                 .inspector(isPresented: $model.isReplyPanelOpen) {
                     ReplyPanel(model: model)
                         .inspectorColumnWidth(min: 300, ideal: 340, max: 520)

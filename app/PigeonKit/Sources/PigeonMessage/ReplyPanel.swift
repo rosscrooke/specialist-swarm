@@ -13,6 +13,7 @@ public struct ReplyPanel: View {
             Divider()
             if let mailID = model.selectedMailID {
                 ReplyConversation(model: model, mailID: mailID)
+                ChatBar(model: model)
             } else {
                 ContentUnavailableView("Aucun message sélectionné", systemImage: "envelope")
                     .frame(maxHeight: .infinity)
@@ -235,8 +236,8 @@ private struct ErrorBanner: View {
     }
 }
 
-/// Always-visible chat bar at the bottom of the message column, like Claude desktop's composer.
-/// It talks to the Reply Assistant of the selected mail and opens the panel to show the answer.
+/// Composer at the bottom of the Reply Assistant panel, like Claude desktop's.
+/// It talks to the Reply Assistant of the selected mail.
 public struct ChatBar: View {
     let model: AppModel
     @State private var input = ""
@@ -245,8 +246,7 @@ public struct ChatBar: View {
     public init(model: AppModel) { self.model = model }
 
     private var placeholder: String {
-        guard let mail = model.selectedMail else { return "Sélectionnez un mail pour en parler à Pigeon" }
-        return "Demandez à Pigeon à propos de « \(mail.subject) »…"
+        model.selectedMailID == nil ? "Sélectionnez un mail" : "Demandez à Pigeon…"
     }
 
     public var body: some View {
@@ -258,8 +258,7 @@ public struct ChatBar: View {
         }
         .focused($focused)
         .disabled(model.selectedMailID == nil)
-        .frame(maxWidth: 720)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity)
