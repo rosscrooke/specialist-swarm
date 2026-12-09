@@ -55,8 +55,8 @@ struct MailListView: View {
                 .font(.caption)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .foregroundStyle(isOn ? Color.accentColor : Color.primary)
-                .background(isOn ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.1), in: Capsule())
+                .foregroundStyle(isOn ? Color(nsColor: .windowBackgroundColor) : Color.primary)
+                .background(isOn ? Color.primary : Color.secondary.opacity(0.1), in: Capsule())
         }
         .buttonStyle(.plain)
     }

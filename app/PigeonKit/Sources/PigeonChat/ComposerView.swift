@@ -38,8 +38,8 @@ public struct ComposerView: View {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 13, weight: .bold))
                     .frame(width: 28, height: 28)
-                    .foregroundStyle(canSend ? Color.white : Color.secondary)
-                    .background(canSend ? Color.accentColor : Color.secondary.opacity(0.2), in: Circle())
+                    .foregroundStyle(canSend ? Color(nsColor: .windowBackgroundColor) : Color.secondary)
+                    .background(canSend ? Color.primary : Color.secondary.opacity(0.2), in: Circle())
             }
             .buttonStyle(.plain)
             .disabled(!canSend)

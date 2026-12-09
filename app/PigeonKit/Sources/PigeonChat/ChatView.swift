@@ -132,7 +132,7 @@ struct ErrorBanner: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.primary)
             Text(message).font(.callout).textSelection(.enabled)
             Spacer(minLength: 8)
             Button(action: dismiss) { Image(systemName: "xmark") }
@@ -141,7 +141,7 @@ struct ErrorBanner: View {
                 .accessibilityLabel("Fermer")
         }
         .padding(10)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 

@@ -35,10 +35,10 @@ extension Priority {
 
     var color: Color {
         switch self {
-        case .urgent: .red
-        case .high: .orange
-        case .normal: .blue
-        case .low: .gray
+        case .urgent: .primary
+        case .high: .primary.opacity(0.75)
+        case .normal: .primary.opacity(0.5)
+        case .low: .primary.opacity(0.35)
         }
     }
 }

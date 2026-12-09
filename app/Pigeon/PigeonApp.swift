@@ -15,6 +15,7 @@ struct PigeonApp: App {
             RootView(settings: settings)
                 .id(settings.revision) // rebuild the model when credentials change
                 .preferredColorScheme(settings.appearance.colorScheme)
+                .tint(.primary) // monochrome: black in light mode, white in dark mode
         }
         .defaultSize(width: 1200, height: 780)
 
@@ -30,7 +31,12 @@ struct RootView: View {
 
     init(settings: AppSettings) {
         self.settings = settings
-        _model = State(initialValue: AppModel(backend: settings.makeBackend()))
+        let model = AppModel(backend: settings.makeBackend())
+        if !settings.isConfigured {
+            // Demo mode: fill the summary tiles with the mock triage.
+            model.lastTriage = TriageParser.mailItems(in: MockBackend.sampleReply)
+        }
+        _model = State(initialValue: model)
     }
 
     var body: some View {
@@ -51,7 +57,7 @@ struct RootView: View {
                         .font(.callout)
                         .padding(8)
                         .frame(maxWidth: .infinity)
-                        .background(.yellow.opacity(0.15))
+                        .background(.primary.opacity(0.06))
                 }
             }
             .inspector(isPresented: $model.isInspectorOpen) {

@@ -33,7 +33,7 @@ public struct SummaryView: View {
             HStack(spacing: 10) {
                 Image(systemName: "envelope.badge")
                     .font(.system(size: 26, weight: .light))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.primary)
                 Text(Self.greeting(at: .now))
                     .font(.system(size: 34, weight: .regular, design: .serif))
             }
@@ -70,7 +70,7 @@ public struct SummaryView: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
-        .tint(.orange)
+        .tint(.primary)
         .disabled(model.isSending)
     }
 
@@ -148,10 +148,10 @@ enum StatKind: CaseIterable, Identifiable {
 
     var tint: Color {
         switch self {
-        case .reply: .orange
-        case .review: .blue
-        case .archive: .gray
-        case .delete: .red
+        case .reply: .primary
+        case .review: .primary.opacity(0.75)
+        case .archive: .primary.opacity(0.5)
+        case .delete: .primary.opacity(0.35)
         }
     }
 }
