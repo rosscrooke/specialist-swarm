@@ -12,6 +12,7 @@ Usage:
 """
 
 import os
+import time
 from pathlib import Path
 
 from anthropic import Anthropic
@@ -42,7 +43,7 @@ def main() -> None:
 
     if not Path(".coordinator_id").exists() or not Path(".environment_id").exists():
         raise SystemExit(
-            "Missing .coordinator_id or .environment_id. Run "
+            "Missing .coordinator_id or .environment_id. Run setup_environment.py, "
             "create_specialists.py, upload_skills.py, then create_coordinator.py first."
         )
 
@@ -68,8 +69,8 @@ def main() -> None:
         "2. Delegate to all four specialists in parallel.\n"
         "3. Synthesise their replies.\n"
         "4. Produce the final proposal response as a branded Word document "
-        "if you have access to a docx skill; otherwise output the response "
-        "as a structured markdown document.\n\n"
+        "using the docx skill, saved to "
+        "/mnt/session/outputs/proposal-response.docx.\n\n"
         "Specialists have their own skills attached for their respective "
         "domains. Move fast — the RFP deadline is real.\n\n"
         f"{context}"
@@ -118,10 +119,15 @@ def main() -> None:
 
     # Pull every file the agents produced in the container
     print("\nDownloading deliverables from the session container...")
-    files = client.beta.files.list(
-        scope_id=session.id,
-        betas=["managed-agents-2026-04-01"],
-    )
+    # Output files take a few seconds to be indexed after the session idles.
+    for _ in range(5):
+        files = client.beta.files.list(
+            scope_id=session.id,
+            betas=["managed-agents-2026-04-01"],
+        )
+        if files.data:
+            break
+        time.sleep(3)
     file_count = 0
     for f in files.data:
         out_path = OUTPUT_DIR / f.filename

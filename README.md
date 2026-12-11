@@ -16,9 +16,10 @@ You're going to build exactly that, in 60 minutes, around a Deal Desk scenario. 
 You need a workspace API key on the Console (multi-agent is currently in research preview — your workspace may need to be granted access).
 
 ```bash
-cd 03-specialist-swarm
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export ANTHROPIC_API_KEY="sk-ant-..."
+python setup_environment.py   # creates the cloud environment sessions run in
 ```
 
 ## Pick a scenario card
@@ -29,9 +30,9 @@ Three cards in [`scenario-cards.md`](./scenario-cards.md). Each gives you a coor
 
 1. **Create the specialists.** Run `python create_specialists.py`. This creates 3-4 sub-agents (Pricing, Legal, Technical Fit, Competitive) and saves their IDs to `.specialist_ids.json`.
 
-2. **Create the coordinator.** Run `python create_coordinator.py`. This creates the coordinator agent with `multiagent: coordinator` config, listing the specialists in its callable roster.
+2. **Upload the skills.** Run `python upload_skills.py`. This packages the custom skills in `skills/` and uploads them via the Skills API. Each specialist gets the skill that matches its domain.
 
-3. **Upload the skills.** Run `python upload_skills.py`. This packages the custom skills in `skills/` and uploads them via the Skills API. Each specialist gets the skill that matches its domain.
+3. **Create the coordinator.** Run `python create_coordinator.py`. This creates the coordinator agent with `multiagent: coordinator` config, listing the specialists in its callable roster, plus Anthropic's pre-built `docx` skill. Do this *after* step 2: the coordinator pins each specialist's current version when it's saved, so specialists updated later (e.g. with new skills) need the coordinator re-created.
 
 4. **Run the deal.** Run `python run_deal_desk.py`. This:
    - Uploads the synthetic RFP (`synthetic-data/rfp-acme-corp.md`) as a file

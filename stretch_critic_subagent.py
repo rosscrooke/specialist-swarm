@@ -77,7 +77,9 @@ def main() -> None:
 
     # Update coordinator's roster to include the critic
     coordinator = client.beta.agents.retrieve(coordinator_id)
-    new_roster = list(coordinator.multiagent.agents) + [
+    new_roster = [
+        a.model_dump(exclude_none=True) for a in coordinator.multiagent.agents
+    ] + [
         {"type": "agent", "id": critic.id}
     ]
 

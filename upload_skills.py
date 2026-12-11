@@ -38,12 +38,12 @@ def main() -> None:
     client = Anthropic()
 
     # List existing custom skills so we can detect and reuse any prior uploads.
-    # Skills API enforces unique display_title, so retrying with the same title
+    # Skills API enforces unique display_name, so retrying with the same title
     # would otherwise fail. Idempotent retry is essential for hackathon dev loops.
     print("Checking for existing skills...")
     existing_by_title: dict[str, str] = {}
-    for page in client.beta.skills.list(source="custom"):
-        existing_by_title[page.display_title] = page.id
+    for skill in client.skills.list(source="custom"):
+        existing_by_title[skill.display_name] = skill.id
 
     uploaded: dict[str, str] = {}
 
@@ -62,8 +62,8 @@ def main() -> None:
             uploaded[skill_name] = skill_id
         else:
             print(f"Uploading skill: {skill_name}...")
-            skill = client.beta.skills.create(
-                display_title=display_title,
+            skill = client.skills.create(
+                display_name=display_title,
                 files=files_from_dir(str(skill_dir)),
             )
             uploaded[skill_name] = skill.id
@@ -75,15 +75,16 @@ def main() -> None:
         print(f"  attaching to specialist `{specialist_key}` ({specialist_id})...")
 
         current = client.beta.agents.retrieve(specialist_id)
+        current_skills = [
+            s.model_dump(exclude_none=True) for s in (current.skills or [])
+        ]
         # Avoid duplicate attachment on re-run
-        already_attached = any(
-            s.get("skill_id") == skill_id for s in (current.skills or [])
-        )
+        already_attached = any(s.get("skill_id") == skill_id for s in current_skills)
         if already_attached:
             print(f"  already attached ✓ (skipping)")
             continue
 
-        new_skills = list(current.skills or []) + [
+        new_skills = current_skills + [
             {"type": "custom", "skill_id": skill_id, "version": "latest"}
         ]
         client.beta.agents.update(
@@ -95,7 +96,9 @@ def main() -> None:
 
     Path(".skill_ids.json").write_text(json.dumps(uploaded, indent=2))
     print(f"\nUploaded {len(uploaded)} skills and attached them to specialists.")
-    print("Next: python run_deal_desk.py")
+    # The coordinator pins each specialist's version when it is saved, so it
+    # must be (re)created after skills are attached.
+    print("Next: python create_coordinator.py")
 
 
 if __name__ == "__main__":
