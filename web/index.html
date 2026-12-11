@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deal Desk Swarm</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%234f46e5'/%3E%3Cg fill='white'%3E%3Ccircle cx='12' cy='6' r='2.4'/%3E%3Ccircle cx='6' cy='17' r='2'/%3E%3Ccircle cx='12' cy='18' r='2'/%3E%3Ccircle cx='18' cy='17' r='2'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="5" r="2.6"/><circle cx="5" cy="18" r="2.2"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M12 7.6v9.2M10.6 7.2 6 16M13.4 7.2 18 16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </div>
+      <div>
+        <h1>Deal Desk</h1>
+        <p class="sub" id="dealTitle">Coordinator + specialist swarm</p>
+      </div>
+    </div>
+
+    <div class="run-status" id="runStatus">
+      <span class="dot"></span><span id="runStatusText">Ready</span>
+      <span class="clock" id="clock">00:00</span>
+    </div>
+
+    <div class="actions">
+      <label class="select-wrap" title="Replay a past session from its stored events — no new agent run">
+        <span class="sr-only">Replay a past deal</span>
+        <select id="replaySelect">
+          <option value="">Replay a past deal…</option>
+        </select>
+      </label>
+      <button class="btn ghost" id="rfpBtn" type="button">Edit RFP</button>
+      <button class="btn primary" id="runBtn" type="button" title="Starts a live Managed Agents session (uses API credits)">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+        Run live deal
+      </button>
+    </div>
+  </header>
+
+  <div class="banner hidden" id="banner" role="status"></div>
+
+  <main class="layout">
+    <section class="stage">
+      <ol class="phases" id="phases">
+        <li data-phase="read"><span class="ph-dot"></span>Read RFP</li>
+        <li data-phase="delegate"><span class="ph-dot"></span>Delegate</li>
+        <li data-phase="work"><span class="ph-dot"></span>Specialists working</li>
+        <li data-phase="synth"><span class="ph-dot"></span>Synthesise &amp; write</li>
+        <li data-phase="deliver"><span class="ph-dot"></span>Deliver</li>
+      </ol>
+
+      <div class="board" id="board">
+        <svg class="wires" id="wires" aria-hidden="true"></svg>
+        <article class="node coord" id="coordCard" tabindex="0">
+          <header>
+            <div class="avatar" data-agent="coordinator">SP</div>
+            <div class="who">
+              <h2 id="coordName">Senior Partner</h2>
+              <p class="meta" id="coordMeta">Coordinator</p>
+            </div>
+            <span class="chip" id="coordChip">Standby</span>
+          </header>
+          <div class="activity" id="coordActivity">Waiting for an RFP.</div>
+          <div class="speech md" id="coordSpeech"></div>
+        </article>
+        <div class="spec-row" id="specRow"></div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Parallel threads</h2>
+          <span class="hint">Each bar is a thread actively running. Overlap = parallel work.</span>
+        </div>
+        <div class="gantt" id="gantt"><p class="empty">Thread activity appears here once the deal starts.</p></div>
+      </section>
+
+      <section class="panel deliverable hidden" id="deliverable">
+        <div class="panel-head">
+          <h2>Deliverable</h2>
+          <a class="link" id="consoleLink" target="_blank" rel="noopener">Open session in Console ↗</a>
+        </div>
+        <div class="stats" id="stats"></div>
+        <ul class="files" id="files"></ul>
+        <div class="doc-preview hidden" id="docPreview"></div>
+      </section>
+    </section>
+
+    <aside class="panel feed-panel">
+      <div class="panel-head">
+        <h2>Event stream</h2>
+        <div class="filters" role="tablist" aria-label="Filter events">
+          <button class="filter active" data-filter="all" type="button">All</button>
+          <button class="filter" data-filter="talk" type="button">Conversation</button>
+          <button class="filter" data-filter="tool" type="button">Tools</button>
+        </div>
+      </div>
+      <ol class="feed" id="feed" data-filter="all">
+        <li class="empty">Press <strong>Run live deal</strong> or replay a past deal.</li>
+      </ol>
+    </aside>
+  </main>
+
+  <div class="drawer-scrim hidden" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <header>
+      <div class="avatar" id="drawerAvatar"></div>
+      <div class="who">
+        <h2 id="drawerTitle"></h2>
+        <p class="meta" id="drawerMeta"></p>
+      </div>
+      <button class="icon-btn" id="drawerClose" type="button" aria-label="Close">✕</button>
+    </header>
+    <div class="tabs">
+      <button class="tab active" data-tab="brief" type="button">Brief from coordinator</button>
+      <button class="tab" data-tab="reply" type="button">Reply</button>
+    </div>
+    <div class="drawer-body md" id="drawerBody"></div>
+  </aside>
+
+  <dialog class="dialog" id="rfpDialog">
+    <form method="dialog">
+      <header>
+        <h2>RFP for the next live run</h2>
+        <p class="meta">Paste a different RFP, or upload a .md / .txt file. Past wins and the product overview are always included.</p>
+      </header>
+      <textarea id="rfpText" spellcheck="false"></textarea>
+      <footer>
+        <label class="btn ghost file-btn">Upload file<input type="file" id="rfpFile" accept=".md,.txt,text/plain,text/markdown"></label>
+        <button class="btn ghost" id="rfpReset" type="button">Reset to sample RFP</button>
+        <span class="spacer"></span>
+        <button class="btn ghost" value="cancel">Cancel</button>
+        <button class="btn primary" value="save" id="rfpSave">Use this RFP</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js"></script>
+  <script defer src="/static/app.js"></script>
+</body>
+</html>

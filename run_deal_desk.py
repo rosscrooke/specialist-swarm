@@ -26,15 +26,55 @@ SUPPORTING_FILES = [
 OUTPUT_DIR = Path("outputs")
 
 
-def load_inputs_as_context() -> str:
+def load_inputs_as_context(rfp_text: str | None = None) -> str:
+    """Inline the RFP and supporting docs. `rfp_text` replaces the default RFP."""
     blocks = []
-    for path in [RFP_PATH, *SUPPORTING_FILES]:
+    if rfp_text is not None:
+        print("  including custom RFP")
+        blocks.append(f"=====  DOCUMENT: rfp.md  =====\n{rfp_text}")
+    paths = SUPPORTING_FILES if rfp_text is not None else [RFP_PATH, *SUPPORTING_FILES]
+    for path in paths:
         if not path.exists():
             print(f"  WARNING: {path} missing — skipping")
             continue
         print(f"  including {path.name}")
         blocks.append(f"=====  DOCUMENT: {path.name}  =====\n{path.read_text()}")
     return "\n\n".join(blocks)
+
+
+def build_user_message(context: str) -> str:
+    return (
+        "An RFP has just landed. Please run the standard Deal Desk process:\n"
+        "1. Read the RFP yourself.\n"
+        "2. Delegate to all four specialists in parallel.\n"
+        "3. Synthesise their replies.\n"
+        "4. Produce the final proposal response as a branded Word document "
+        "using the docx skill, saved to "
+        "/mnt/session/outputs/proposal-response.docx.\n\n"
+        "Specialists have their own skills attached for their respective "
+        "domains. Move fast — the RFP deadline is real.\n\n"
+        f"{context}"
+    )
+
+
+def download_session_files(client: Anthropic, session_id: str, out_dir: Path) -> list[Path]:
+    """Download every file the session wrote to /mnt/session/outputs/."""
+    # Output files take a few seconds to be indexed after the session idles.
+    for _ in range(5):
+        files = client.beta.files.list(
+            scope_id=session_id,
+            betas=["managed-agents-2026-04-01"],
+        )
+        if files.data:
+            break
+        time.sleep(3)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    saved = []
+    for f in files.data:
+        out_path = out_dir / f.filename
+        client.beta.files.download(f.id).write_to_file(str(out_path))
+        saved.append(out_path)
+    return saved
 
 
 def main() -> None:
@@ -63,18 +103,7 @@ def main() -> None:
     )
     Path(".last_session_id").write_text(session.id)
 
-    user_message = (
-        "An RFP has just landed. Please run the standard Deal Desk process:\n"
-        "1. Read the RFP yourself.\n"
-        "2. Delegate to all four specialists in parallel.\n"
-        "3. Synthesise their replies.\n"
-        "4. Produce the final proposal response as a branded Word document "
-        "using the docx skill, saved to "
-        "/mnt/session/outputs/proposal-response.docx.\n\n"
-        "Specialists have their own skills attached for their respective "
-        "domains. Move fast — the RFP deadline is real.\n\n"
-        f"{context}"
-    )
+    user_message = build_user_message(context)
 
     # Stream the events — this is the demo. Watch for parallel thread spawns.
     print("\n=== EVENT STREAM (this is the demo) ===\n")
@@ -119,22 +148,10 @@ def main() -> None:
 
     # Pull every file the agents produced in the container
     print("\nDownloading deliverables from the session container...")
-    # Output files take a few seconds to be indexed after the session idles.
-    for _ in range(5):
-        files = client.beta.files.list(
-            scope_id=session.id,
-            betas=["managed-agents-2026-04-01"],
-        )
-        if files.data:
-            break
-        time.sleep(3)
-    file_count = 0
-    for f in files.data:
-        out_path = OUTPUT_DIR / f.filename
-        print(f"  {f.filename}  ->  {out_path}")
-        content = client.beta.files.download(f.id)
-        content.write_to_file(str(out_path))
-        file_count += 1
+    saved = download_session_files(client, session.id, OUTPUT_DIR)
+    for out_path in saved:
+        print(f"  {out_path.name}  ->  {out_path}")
+    file_count = len(saved)
 
     if file_count == 0:
         print("  (no files found — agents may have produced text-only output)")

@@ -18,6 +18,9 @@ from pathlib import Path
 from anthropic import Anthropic
 
 
+COORDINATOR_NAME = "Deal Desk Senior Partner"
+COORDINATOR_MODEL = "claude-opus-4-7"  # Coordinator deserves the most capable model
+
 COORDINATOR_SYSTEM = """\
 You are the Senior Partner running the Deal Desk. An inbound RFP has just
 arrived. Your job is to orchestrate the specialists, synthesise their work,
@@ -88,8 +91,8 @@ def main() -> None:
     )
 
     coordinator = client.beta.agents.create(
-        name="Deal Desk Senior Partner",
-        model="claude-opus-4-7",  # Coordinator deserves the most capable model
+        name=COORDINATOR_NAME,
+        model=COORDINATOR_MODEL,
         system=COORDINATOR_SYSTEM,
         tools=[{"type": "agent_toolset_20260401"}],
         # Anthropic's pre-built Word skill, so the coordinator can write the .docx

@@ -6,3 +6,6 @@ outputs/
 .coordinator_id
 .skill_ids.json
 .last_session_id
+.env
+outputs-run.log
+.DS_Store
