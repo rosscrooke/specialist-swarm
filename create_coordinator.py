@@ -18,6 +18,9 @@ from pathlib import Path
 from anthropic import Anthropic
 
 
+COORDINATOR_NAME = "Deal Desk Senior Partner"
+COORDINATOR_MODEL = "claude-opus-4-7"  # Coordinator deserves the most capable model
+
 COORDINATOR_SYSTEM = """\
 You are the Senior Partner running the Deal Desk. An inbound RFP has just
 arrived. Your job is to orchestrate the specialists, synthesise their work,
@@ -51,8 +54,9 @@ You can call these specialists:
    - Risks and how we mitigate them
 
 4. Produce the final document as a branded Word document using the docx skill.
-   Use the BTS branding skill if available; otherwise use the standard docx
-   skill. The deliverable is the docx itself, not a chat message.
+   Save it to /mnt/session/outputs/proposal-response.docx — only files in
+   /mnt/session/outputs/ are delivered to the client. The deliverable is the
+   docx itself, not a chat message.
 
 # How to talk to specialists
 
@@ -87,10 +91,12 @@ def main() -> None:
     )
 
     coordinator = client.beta.agents.create(
-        name="Deal Desk Senior Partner",
-        model="claude-opus-4-7",  # Coordinator deserves the most capable model
+        name=COORDINATOR_NAME,
+        model=COORDINATOR_MODEL,
         system=COORDINATOR_SYSTEM,
         tools=[{"type": "agent_toolset_20260401"}],
+        # Anthropic's pre-built Word skill, so the coordinator can write the .docx
+        skills=[{"type": "anthropic", "skill_id": "docx"}],
         multiagent={
             "type": "coordinator",
             "agents": [
@@ -108,7 +114,7 @@ def main() -> None:
     Path(".coordinator_id").write_text(coordinator.id)
     print(f"Coordinator created: {coordinator.id}")
     print(f"Roster: {list(specialist_ids.keys())}")
-    print(f"\nNext: python upload_skills.py then python run_deal_desk.py")
+    print(f"\nNext: python run_deal_desk.py")
 
 
 if __name__ == "__main__":
