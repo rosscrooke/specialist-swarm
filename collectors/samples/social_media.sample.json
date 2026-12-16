@@ -1,0 +1,180 @@
+{
+  "collector": "social_media",
+  "window": {
+    "start": "2026-12-15T19:49:40Z",
+    "end": "2026-12-16T19:49:40Z"
+  },
+  "collector_summary": "The AI community's loudest in-window topics were government action on AI (Google's $1B FTC settlement that lets schools opt out of AI Mode, and a multi-state lawsuit against OpenAI, Anthropic and Google) and Google's Gemini Titanium release, aimed at frontier cyber defense. Anthropic's in-window official items were the Model Hardware Standard expansion with Arm (dated Dec 16), the December 2026 Economic Index report (dated Dec 15), and three Claude Code releases (v2.1.348 to v2.1.350, the latest at 19:45Z Dec 16); the Anthropic pages give day-level dates only.",
+  "candidates_considered": 230,
+  "items": [
+    {
+      "title": "Google to pay $1B and let schools opt out of AI Mode in FTC settlement",
+      "summary": "Reuters reports Google agreed to pay $1 billion in an FTC settlement that lets schools opt out of AI Mode.",
+      "url": "https://www.reuters.com/business/google-pay-1-billion-let-schools-opt-out-ai-mode-ftc-settlement-2026-12-16/",
+      "source": "Hacker News",
+      "published_at": "2026-12-16T15:54:59Z",
+      "date_precision": "time",
+      "engagement": {
+        "points": 400,
+        "comments": 155
+      },
+      "anthropic": false,
+      "status": "Confirmed",
+      "why_it_matters": "A large regulatory settlement that sets limits on how Google's AI search features reach schools.",
+      "score": 85,
+      "score_breakdown": {
+        "relevance": 30,
+        "authority": 25,
+        "discussion": 10,
+        "breaking": 20,
+        "anthropic": 0
+      },
+      "also_seen_at": []
+    },
+    {
+      "title": "Gemini Titanium",
+      "summary": "Google published a blog post on its Gemini Titanium model, framed around frontier cyber defense.",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/",
+      "source": "Hacker News",
+      "published_at": "2026-12-16T16:00:00Z",
+      "date_precision": "time",
+      "engagement": {
+        "points": 499,
+        "comments": 233
+      },
+      "anthropic": false,
+      "status": "Confirmed",
+      "why_it_matters": "A new frontier model release from a major lab with a security focus.",
+      "score": 85,
+      "score_breakdown": {
+        "relevance": 30,
+        "authority": 25,
+        "discussion": 10,
+        "breaking": 20,
+        "anthropic": 0
+      },
+      "also_seen_at": []
+    },
+    {
+      "title": "US states sue OpenAI, Anthropic and Google to stop 'ultrahazardous' AI",
+      "summary": "The BBC reports US states sued OpenAI, Anthropic and Google to stop what the suit calls ultrahazardous AI.",
+      "url": "https://www.bbc.com/news/articles/c3pw4glkp202o",
+      "source": "Hacker News",
+      "published_at": "2026-12-16T17:18:16Z",
+      "date_precision": "time",
+      "engagement": {
+        "points": 6,
+        "comments": 1
+      },
+      "anthropic": false,
+      "status": "Confirmed",
+      "why_it_matters": "A legal challenge that could halt model releases across three frontier labs, including Anthropic.",
+      "score": 77,
+      "score_breakdown": {
+        "relevance": 30,
+        "authority": 25,
+        "discussion": 2,
+        "breaking": 20,
+        "anthropic": 0
+      },
+      "also_seen_at": [
+        "https://www.cnn.com/2026/12/16/business/states-sue-ai-companies",
+        "https://www.axios.com/2026/12/16/state-lawsuit-openai-anthropic-ai"
+      ]
+    },
+    {
+      "title": "Advancing the Model Hardware Standard with Arm",
+      "summary": "Anthropic said it is working with Arm and HHMI Janelia to expand the physical devices AI agents can operate through the Model Hardware Standard.",
+      "url": "https://www.anthropic.com/news/model-hardware-standard-arm",
+      "source": "Anthropic News",
+      "published_at": "2026-12-16",
+      "date_precision": "day",
+      "engagement": {
+        "points": 8,
+        "comments": 2
+      },
+      "anthropic": true,
+      "status": "Confirmed",
+      "why_it_matters": "An official Anthropic step toward AI agents that act on physical hardware.",
+      "score": 72,
+      "score_breakdown": {
+        "relevance": 30,
+        "authority": 25,
+        "discussion": 2,
+        "breaking": 5,
+        "anthropic": 10
+      },
+      "also_seen_at": []
+    },
+    {
+      "title": "Anthropic Economic Index report: Undercurrents",
+      "summary": "Anthropic published its December 2026 Economic Index report, titled Undercurrents.",
+      "url": "https://www.anthropic.com/research/economic-index-december-2026-report",
+      "source": "Anthropic News",
+      "published_at": "2026-12-15",
+      "date_precision": "day",
+      "engagement": {
+        "points": 19,
+        "comments": 18
+      },
+      "anthropic": true,
+      "status": "Confirmed",
+      "why_it_matters": "New usage research from a frontier lab on how AI is spreading through the economy.",
+      "score": 72,
+      "score_breakdown": {
+        "relevance": 30,
+        "authority": 25,
+        "discussion": 2,
+        "breaking": 5,
+        "anthropic": 10
+      },
+      "also_seen_at": [
+        "https://www.anthropic.com/research/economic-index-data-release-december-2026"
+      ]
+    }
+  ],
+  "sources_checked": [
+    {
+      "source": "Hacker News",
+      "status": "ok",
+      "items_in_window": 210,
+      "note": "Algolia search over 8 queries (AI, LLM, Anthropic, Claude, OpenAI, Gemini, AI agents, AI model), merged by objectID. Each query returns at most 50 hits, so coverage is partial. The first request returned 400 and was re-run with URL encoding. published_at for news-outlet links is the HN submission time, because curl got 403 from Reuters and BBC, so their own dates were not read."
+    },
+    {
+      "source": "Lobsters",
+      "status": "ok",
+      "items_in_window": 4,
+      "note": "Feed at /t/ai.json, latest 25 stories. Scores were 9, 10, 5 and 1, so none qualified for the top 5."
+    },
+    {
+      "source": "Anthropic News",
+      "status": "ok",
+      "items_in_window": 7,
+      "note": "Day-level dates from the page data: Arm (Dec 16), policy principles for independent evaluators, Russia recruitment disruption, Accenture evaluation partnership, distillation attacks (all Dec 15), Economic Index report and data release (Dec 15). The featured Claude Fable 5.2 and Mythos 5.2 item had no readable date, so it was excluded."
+    },
+    {
+      "source": "Claude Blog",
+      "status": "ok",
+      "items_in_window": 6,
+      "note": "Day-level dates: Dec 16 (Claude Code team, Claude Code best practices, user sign-up, Claude for Microsoft 365) and Dec 15 (Claude Science, Salesforce). None scored in the top 5."
+    },
+    {
+      "source": "Claude Platform Release Notes",
+      "status": "ok",
+      "items_in_window": 2,
+      "note": "Dec 16 (OpenTelemetry export out of beta) and Dec 15 (API rejects more calls from Managed Agents sandboxes). Day-level, low relevance, not in the top 5."
+    },
+    {
+      "source": "Claude Code Releases",
+      "status": "ok",
+      "items_in_window": 3,
+      "note": "Atom updated times: v2.1.348 (Dec 15 20:07Z), v2.1.349 (Dec 16 18:15Z), v2.1.350 (Dec 16 19:45Z). Scored at 70 or lower, below the Anthropic cap."
+    },
+    {
+      "source": "Web search",
+      "status": "ok",
+      "items_in_window": 0,
+      "note": "3 queries (AI news today, Anthropic Claude announcement, new AI model release). Results were undated, older than the window, or aggregator pages, so none was kept as verified. X, Reddit and LinkedIn were not scraped, per the skill."
+    }
+  ]
+}

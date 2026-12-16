@@ -1,0 +1,100 @@
+layer,ticker,company
+compute,NVDA,Nvidia
+compute,AMD,AMD
+compute,INTC,Intel
+compute,AVGO,Broadcom
+compute,MRVL,Marvell
+compute,QCOM,Qualcomm
+compute,ARM,Arm
+compute,CBRS,Cerebras
+design-tools,SNPS,Synopsys
+design-tools,CDNS,Cadence
+foundry,TSM,TSMC
+foundry,005930.KS,Samsung Electronics
+foundry,GFS,GlobalFoundries
+foundry,UMC,UMC
+foundry,0981.HK,SMIC
+packaging-test,ASX,ASE Technology
+packaging-test,AMKR,Amkor
+packaging-test,6857.T,Advantest
+packaging-test,TER,Teradyne
+equipment,ASML,ASML
+equipment,AMAT,Applied Materials
+equipment,LRCX,Lam Research
+equipment,KLAC,KLA
+equipment,8035.T,Tokyo Electron
+equipment,6146.T,Disco
+materials,4063.T,Shin-Etsu Chemical
+materials,3436.T,SUMCO
+materials,ENTG,Entegris
+materials,LIN,Linde
+materials,MP,MP Materials
+materials,FCX,Freeport-McMoRan
+memory,MU,Micron
+memory,000660.KS,SK hynix
+memory,SNDK,Sandisk
+memory,WDC,Western Digital
+memory,STX,Seagate
+memory,285A.T,Kioxia
+networking-optics,ANET,Arista
+networking-optics,CSCO,Cisco
+networking-optics,COHR,Coherent
+networking-optics,LITE,Lumentum
+networking-optics,CIEN,Ciena
+networking-optics,GLW,Corning
+networking-optics,ALAB,Astera Labs
+networking-optics,CRDO,Credo
+networking-optics,APH,Amphenol
+servers-odm,DELL,Dell
+servers-odm,HPE,HPE
+servers-odm,SMCI,Super Micro
+servers-odm,2317.TW,Foxconn
+servers-odm,2382.TW,Quanta
+servers-odm,CLS,Celestica
+servers-odm,JBL,Jabil
+power-cooling,VRT,Vertiv
+power-cooling,ETN,Eaton
+power-cooling,SU.PA,Schneider Electric
+power-cooling,GEV,GE Vernova
+power-cooling,ENR.DE,Siemens Energy
+power-cooling,PWR,Quanta Services
+power-cooling,BE,Bloom Energy
+power-cooling,NVT,nVent
+energy,CEG,Constellation Energy
+energy,VST,Vistra
+energy,TLN,Talen Energy
+energy,NEE,NextEra Energy
+energy,OKLO,Oklo
+energy,SMR,NuScale
+energy,CCJ,Cameco
+energy,WMB,Williams
+datacenter-reit,EQIX,Equinix
+datacenter-reit,DLR,Digital Realty
+hyperscaler,MSFT,Microsoft
+hyperscaler,GOOGL,Alphabet
+hyperscaler,AMZN,Amazon
+hyperscaler,META,Meta
+hyperscaler,ORCL,Oracle
+hyperscaler,BABA,Alibaba
+hyperscaler,0700.HK,Tencent
+hyperscaler,AAPL,Apple
+neocloud,CRWV,CoreWeave
+neocloud,NBIS,Nebius
+neocloud,IREN,IREN
+neocloud,APLD,Applied Digital
+models-labs,ANT,Anthropic
+models-labs,BIDU,Baidu
+models-labs,9984.T,SoftBank Group
+models-labs,2513.HK,Zhipu AI
+models-labs,0100.HK,MiniMax
+software,PLTR,Palantir
+software,CRM,Salesforce
+software,NOW,ServiceNow
+software,SNOW,Snowflake
+software,MDB,MongoDB
+software,DDOG,Datadog
+software,NET,Cloudflare
+software,ADBE,Adobe
+edge-robotics,TSLA,Tesla
+edge-robotics,SYM,Symbotic
+edge-robotics,6954.T,Fanuc
