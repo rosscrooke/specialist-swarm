@@ -1,0 +1,28 @@
+# Secrets: Basecamp API keys are personal and must never be committed
+.env
+.env.*
+!.env.example
+
+# Per-person state the starter scripts write (agent, environment, skill and session IDs).
+# Each teammate provisions their own; committing these would point others at agents in your workspace.
+.environment_id
+.coordinator_id
+.specialist_ids.json
+.skill_ids.json
+.last_session_id
+
+# Generated deliverables
+outputs/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
